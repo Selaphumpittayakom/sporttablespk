@@ -238,6 +238,7 @@
     </div><div class="header-actions"><button onclick="goToSchedule()" class="px-4 py-2 rounded-lg font-semibold text-sm bg-green-600 text-white hover:bg-green-700 transition" data-template-id="schedule-btn" style="background: rgb(22, 163, 74); color: rgb(255, 255, 255); font-weight: 600; font-style: normal; font-size: 16px;">โปรแกรมการแข่งขัน</button><button onclick="openMasterPage()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#0f766e;font-size:16px;">โปรแกรมรวม</button><button onclick="openFinalsPage()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#b45309;font-size:16px;">โปรแกรมนัดชิง</button><button onclick="pdOpen()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#7e22ce;font-size:16px;">จับสลากขบวนพาเหรด</button><button onclick="hallOpen()" class="px-4 py-2 rounded-lg font-semibold text-sm transition ml-2" style="background:#f59e0b;color:#3b2a05;font-size:16px;">🏆 ทำเนียบแชมป์เจ้าภาพ</button></div>
    </header>
    <main class="flex flex-col gap-6 max-w-5xl mx-auto">
+    <div id="year-bar" class="no-print flex flex-wrap items-center gap-3 bg-white rounded-lg border px-4 py-3" style="border-color:#cbd5e1;"><label for="year-select" class="font-semibold" style="color:#334155;font-size:16px;">📅 ปีการแข่งขัน</label><select id="year-select" class="px-3 py-2 border border-gray-300 rounded-lg" onchange="onYearSelectChange(this.value)"></select><span id="year-note" class="text-sm" style="color:#92400e;"></span></div>
     <div class="flex flex-col sm:flex-row gap-4 items-end">
      <div class="flex-1"><label for="sport-select" data-template-id="sport-label" class="canva-text block text-sm font-semibold mb-2" style="color: rgb(51, 65, 85); font-weight: 400; font-style: normal; font-size: 16px;">ชนิดกีฬา</label><select id="sport-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg"><option value="">-- เลือกชนิดกีฬา --</option><option value="ฟุตบอล">ฟุตบอล</option><option value="ฟุตซอล">ฟุตซอล</option><option value="วอลเลย์บอล">วอลเลย์บอล</option><option value="บาสเกตบอล">บาสเกตบอล</option><option value="ตะกร้อ">ตะกร้อ</option><option value="เปตอง">เปตอง</option><option value="อีสปอร์ต (ROV)">อีสปอร์ต (ROV)</option></select>
      </div>
@@ -511,21 +512,79 @@ async function loadDrawsFromSheet(isInitial) {
     const data = await res.json();
     // ถ้าระหว่างรอโหลดมีการแก้ไขในเครื่อง หรือยังมีคำสั่งบันทึกค้างส่ง/เพิ่งส่งเสร็จ ข้อมูลที่ได้มาอาจเก่ากว่าของในเครื่อง ไม่เอามาทับ
     if (localChangeCounter !== counterAtStart || sheetOps.length || sheetOpRunning || lastSheetWriteAt >= fetchStartedAt) return;
-    applySettingsFromSheet(data[SETTINGS_SHEET_KEY]);
-    if (typeof applyFinalsFromSheet === 'function') applyFinalsFromSheet(data[FINALS_SHEET_KEY]);
-    if (window.pdApplyFromSheet) pdApplyFromSheet(data['__parade__||']); if (window.hallApplyFromSheet) hallApplyFromSheet(data['__hall__||']);
-    Object.keys(savedDraws).forEach(k => delete savedDraws[k]);
-    Object.entries(data).forEach(([key, slots]) => {
-      const clean = sanitizeSlots(slots);
-      if (Object.keys(clean).length) savedDraws[key] = clean;
-    });
+    applyAllFromData(data);
     const key = getComboKey();
-    if (key) loadDraw(key);
+    if (key) loadDraw(key); else clearBracketUI();
   } catch (e) {
     console.error('โหลดข้อมูลจาก Sheets ไม่สำเร็จ:', e);
   } finally {
     if (isInitial) { initialSheetLoadDone = true; clearTimeout(failSafe); setSelectsLocked(false); }
   }
+}
+
+// แยกข้อมูลจาก Sheet ตามปี แล้วนำเฉพาะปีที่เลือกอยู่ไปใช้
+function groupByYear(data) {
+  const years = {};
+  const put = (y, base, v) => { (years[y] = years[y] || {})[base] = v; };
+  Object.entries(data || {}).forEach(([k, v]) => { if (GLOBAL_SHEET_KEYS.indexOf(k) !== -1) return; const p = splitYearKey(k); if (!p.year) put(LEGACY_YEAR, p.base, v); });
+  Object.entries(data || {}).forEach(([k, v]) => { if (GLOBAL_SHEET_KEYS.indexOf(k) !== -1) return; const p = splitYearKey(k); if (p.year) put(p.year, p.base, v); }); // ข้อมูลที่มีปีกำกับมาก่อนข้อมูลเก่า
+  return years;
+}
+function applyAllFromData(data, fromCache) {
+  lastSheetData = data;
+  if (!fromCache) applySettingsFromSheet(data[SETTINGS_SHEET_KEY]);
+  if (!fromCache && currentMode === 'admin' && dataYear !== eventYear) { setDataYear(eventYear); return; } // แอดมินใช้ปีเดียวกับปีประจำการแข่งขันเสมอ
+  if (window.hallApplyFromSheet) hallApplyFromSheet(data['__hall__||']);
+  const years = groupByYear(data), cur = dataYear ? (years[dataYear] || {}) : {};
+  sheetYears = Object.keys(years).filter(y => Object.keys(years[y]).some(b => Object.keys(years[y][b] || {}).length)).sort();
+  if (typeof applyFinalsFromSheet === 'function') applyFinalsFromSheet(cur[FINALS_SHEET_KEY]);
+  if (window.pdApplyFromSheet) pdApplyFromSheet(cur['__parade__||']);
+  Object.keys(savedDraws).forEach(k => delete savedDraws[k]);
+  Object.entries(cur).forEach(([key, slots]) => {
+    if (key.indexOf('__') === 0) return;
+    const clean = sanitizeSlots(slots);
+    if (Object.keys(clean).length) savedDraws[key] = clean;
+  });
+  renderYearSelect();
+}
+let _yearSig = '';
+function renderYearSelect() {
+  const sel = document.getElementById('year-select'); if (!sel) return;
+  const admin = currentMode === 'admin', ys = new Set(sheetYears);
+  if (admin) ys.add(eventYear); if (dataYear) ys.add(dataYear);
+  const list = Array.from(ys).sort().reverse(), sig = currentMode + '|' + list.join(',') + '|' + dataYear;
+  if (sig !== _yearSig) {
+    _yearSig = sig;
+    sel.innerHTML = (admin ? '' : '<option value="">— เลือกปี —</option>') + list.map(y => '<option value="' + y + '">ปี ' + y + '</option>').join('') + (admin ? '<option value="__new">➕ เพิ่มปีใหม่…</option>' : '');
+  }
+  sel.value = dataYear;
+  const note = document.getElementById('year-note');
+  if (note) note.textContent = admin ? 'ข้อมูลแต่ละปีแยกจากกัน ปีใหม่จะเริ่มว่างเปล่า (ผลปีเก่ายังเก็บไว้ครบ)' : (dataYear ? '' : 'ยังไม่ได้เลือกปี จึงยังไม่แสดงผลการจับสลาก');
+}
+function setDataYear(y) {
+  y = /^\d{4}$/.test(y) ? y : '';
+  if (y === dataYear) { renderYearSelect(); return; }
+  if (currentMode === 'admin' && dataYear) { if (window.finalsFlush) finalsFlush(); if (window.pdFlush) pdFlush(); } // ส่งค่าที่ค้างอยู่เข้าปีเดิมก่อนเปลี่ยนปี
+  dataYear = y;
+  try { scheduleExtras = JSON.parse(lsGet(SCHEDULE_EXTRAS_KEY) || '{}') || {}; } catch (e) { scheduleExtras = {}; }
+  try { masterStore = JSON.parse(lsGet(MASTER_KEY) || '{}') || {}; } catch (e) { masterStore = {}; }
+  finalsStore = null; finalsLastRaw = '';
+  if (window.pdReloadYear) pdReloadYear();
+  applyAllFromData(lastSheetData || {}, true);
+  const key = getComboKey();
+  if (key) loadDraw(key); else clearBracketUI();
+  applyEventYear(); updateDocumentTitle(); renderYearSelect();
+  ['finals-page', 'master-page'].forEach(id => { const el = document.getElementById(id); if (el && el.style.display !== 'none') { if (id === 'finals-page') renderFinals(); else renderMaster(); } });
+  if (currentMode === 'viewer') loadDrawsFromSheet();
+}
+function onYearSelectChange(v) {
+  if (currentMode === 'admin') {
+    if (v === '__new') {
+      const n = (prompt('ระบุปีการแข่งขันใหม่ (พ.ศ. 4 หลัก) เช่น 2570', String(parseInt(eventYear, 10) + 1)) || '').trim();
+      if (/^\d{4}$/.test(n) && n !== eventYear) adminChangeYear(n); else renderYearSelect();
+    } else if (/^\d{4}$/.test(v) && v !== eventYear) adminChangeYear(v);
+    else renderYearSelect();
+  } else setDataYear(v);
 }
 function defaultExtrasArray(sport) {
   const defaultVenue = VENUE_BY_SPORT[sport] || '';
@@ -586,9 +645,20 @@ async function runSheetQueue() {
     sheetOpRunning = false;
   }
 }
-function saveComboToSheet(key, data) { enqueueSheetOp({ type: 'save', key: key, data: data }); }
-function resetComboOnSheet(key) { enqueueSheetOp({ type: 'resetOne', key: key }); }
-function resetAllOnSheet() { enqueueSheetOp({ type: 'resetAll' }); }
+function saveComboToSheet(key, data) {
+  const global = GLOBAL_SHEET_KEYS.indexOf(key) !== -1;
+  if (!global && !dataYear) return;
+  const k = yearKey(key);
+  if (lastSheetData) lastSheetData[k] = data;
+  enqueueSheetOp({ type: 'save', key: k, data: data });
+}
+function resetComboOnSheet(key) {
+  if (!dataYear) return;
+  const k = yearKey(key);
+  if (lastSheetData) { delete lastSheetData[k]; }
+  enqueueSheetOp({ type: 'resetOne', key: k });
+  if (dataYear === LEGACY_YEAR && lastSheetData && lastSheetData[key]) { delete lastSheetData[key]; enqueueSheetOp({ type: 'resetOne', key: key }); } // ข้อมูลเก่าที่ยังไม่มีปีกำกับ
+}
 // เตือนก่อนปิดหน้าเว็บ ถ้ายังมีคำสั่งบันทึกที่ส่งไป Sheets ไม่เสร็จ
 window.addEventListener('beforeunload', function (e) {
   if (sheetOps.length || sheetOpRunning) { e.preventDefault(); e.returnValue = ''; }
@@ -597,26 +667,48 @@ window.addEventListener('beforeunload', function (e) {
 
 let currentMode = 'viewer'; // 'admin' or 'viewer'
 let eventYear = (function () { try { return localStorage.getItem('sportsDrawEventYear') || '2569'; } catch (e) { return '2569'; } })();
+
+// ===== ปีข้อมูล: แยกผลการจับสลาก/โปรแกรมนัดชิง/ขบวนพาเหรด ตามปี (ผู้ชมต้องเลือกปีเอง) =====
+const GLOBAL_SHEET_KEYS = ['__settings__||', '__hall__||'];
+const LEGACY_YEAR = '2569';          // ข้อมูลเก่าที่ยังไม่มีปีกำกับ ถือเป็นของปีนี้
+let dataYear = '';                   // ผู้ชม: เริ่มว่าง (ไม่แสดงผล) / แอดมิน: ตรงกับปีประจำการแข่งขัน
+let sheetYears = [];
+let lastSheetData = null;
+const yk = base => base + '@' + (dataYear || 'none');
+function lsGet(base) {
+  let v = null;
+  try { v = localStorage.getItem(yk(base)); if (v == null && dataYear === LEGACY_YEAR) v = localStorage.getItem(base); } catch (e) { v = null; }
+  return v;
+}
+function lsSet(base, val) { try { localStorage.setItem(yk(base), val); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } }
+function yearKey(key) { return GLOBAL_SHEET_KEYS.indexOf(key) !== -1 ? key : key + '~' + dataYear; }
+function splitYearKey(k) { const m = /^(.*)~(\d{4})$/.exec(k); return m ? { base: m[1], year: m[2] } : { base: k, year: null }; }
+function shownYear() { return (currentMode === 'viewer' && dataYear) ? dataYear : eventYear; }
 function applyEventYear() {
   const coverYear = document.getElementById('cover-year-num');
-  if (coverYear) coverYear.textContent = eventYear;
+  if (coverYear) coverYear.textContent = shownYear();
   const modeYear = document.getElementById('mode-year-line');
-  if (modeYear) modeYear.textContent = 'ประจำปี ' + eventYear;
+  if (modeYear) modeYear.textContent = 'ประจำปี ' + shownYear();
   const titleYear = document.getElementById('page-title-year-num');
-  if (titleYear) titleYear.textContent = eventYear;
+  if (titleYear) titleYear.textContent = shownYear();
   if (typeof renderCurrentSchedulePage === 'function') {
     const sp = document.getElementById('schedule-page');
     if (sp && sp.style.display !== 'none') renderCurrentSchedulePage();
   }
 }
+function adminChangeYear(val) {
+  eventYear = val;
+  try { localStorage.setItem('sportsDrawEventYear', eventYear); } catch (e) {}
+  setDataYear(val);
+  applyEventYear();
+  updateDocumentTitle();
+  if (!(window.hallAutoTheme && hallAutoTheme())) saveSettingsToSheet();
+}
 function handleYearEdit(el) {
   const val = el.textContent.trim();
   if (/^\d{4}$/.test(val)) {
-    eventYear = val;
-    try { localStorage.setItem('sportsDrawEventYear', eventYear); } catch (e) {}
-    applyEventYear();
-    updateDocumentTitle();
-    if (!(window.hallAutoTheme && hallAutoTheme())) saveSettingsToSheet();
+    if (val !== eventYear && !confirm('เปลี่ยนปีการแข่งขันเป็น ' + val + ' ?\nข้อมูลของแต่ละปีแยกจากกัน ปี ' + val + ' จะแสดงเฉพาะผลของปีนั้น (ถ้ายังไม่เคยจับสลากจะว่างเปล่า) ส่วนผลปี ' + eventYear + ' ยังเก็บไว้ครบ')) { el.textContent = eventYear; return; }
+    adminChangeYear(val);
   } else {
     el.textContent = eventYear;
   }
@@ -694,7 +786,7 @@ function fitCoverTitle() {
 }
 window.addEventListener('resize', function () { try { fitCoverTitle(); } catch (e) {} });
 function updateDocumentTitle() {
-  document.title = themedTitle() + ' ประจำปี ' + eventYear;
+  document.title = themedTitle() + ' ประจำปี ' + shownYear();
 }
 function applyTheme() {
   const root = document.documentElement.style;
@@ -742,7 +834,7 @@ function applyTheme() {
   if (q('cover-edition-wrap')) q('cover-edition-wrap').style.display = host ? '' : 'none';
   if (q('cover-edition-num')) q('cover-edition-num').textContent = eventEdition;
   try { fitCoverTitle(); } catch (e) {}
-  if (q('mode-year-line')) q('mode-year-line').textContent = 'ประจำปี ' + eventYear;
+  if (q('mode-year-line')) q('mode-year-line').textContent = 'ประจำปี ' + shownYear();
   if (q('page-title-name')) q('page-title-name').textContent = fullTitle();
   const sel = q('host-select'); if (sel) sel.value = themeHost;
   updateDocumentTitle();
@@ -796,7 +888,7 @@ async function fetchSettingsOnly() {
   try {
     const res = await fetch(SHEET_API_URL);
     const data = await res.json();
-    if (!sheetOps.length && !sheetOpRunning) { applySettingsFromSheet(data[SETTINGS_SHEET_KEY]); applyFinalsFromSheet(data[FINALS_SHEET_KEY]); if (window.pdApplyFromSheet) pdApplyFromSheet(data['__parade__||']); if (window.hallApplyFromSheet) hallApplyFromSheet(data['__hall__||']); }
+    if (!sheetOps.length && !sheetOpRunning) { applyAllFromData(data); }
   } catch (e) { /* โหลดไม่สำเร็จ ใช้ค่าที่จำไว้ในเครื่อง */ }
 }
 function initHostSelect() {
@@ -831,9 +923,9 @@ const VENUE_BY_SPORT = {
 };
 const SCHEDULE_EXTRAS_KEY = 'sportsDrawScheduleExtras';
 let scheduleExtras = {};
-try { scheduleExtras = JSON.parse(localStorage.getItem(SCHEDULE_EXTRAS_KEY) || '{}'); } catch (e) { scheduleExtras = {}; }
+try { scheduleExtras = JSON.parse(lsGet(SCHEDULE_EXTRAS_KEY) || '{}') || {}; } catch (e) { scheduleExtras = {}; }
 function saveScheduleExtras() {
-  try { localStorage.setItem(SCHEDULE_EXTRAS_KEY, JSON.stringify(scheduleExtras)); } catch (e) { /* เก็บไม่สำเร็จ ไม่กระทบการทำงานหลัก */ }
+  try { lsSet(SCHEDULE_EXTRAS_KEY, JSON.stringify(scheduleExtras)); } catch (e) { /* เก็บไม่สำเร็จ ไม่กระทบการทำงานหลัก */ }
 }
 function getExtrasForCombo(sport, gender, level) {
   const key = sport + '|' + gender + '|' + level;
@@ -947,8 +1039,10 @@ function selectMode(mode) {
   } else {
     document.getElementById('cover-screen').style.display = 'flex';
   }
+  if (mode === 'admin') setDataYear(eventYear);
   applyModeRestrictions();
   applyEventYear();
+  renderYearSelect();
   loadDrawsFromSheet(true);
 }
 function showAdminPinInput() {
@@ -1288,14 +1382,14 @@ function resetPage() {
 function confirmResetAll() { document.getElementById('confirm-modal').classList.remove('hidden'); }
 function closeConfirm() { document.getElementById('confirm-modal').classList.add('hidden'); }
 function executeReset() {
+  // รีเซ็ตเฉพาะผลจับสลากสายของ "ปีที่เลือกอยู่" ปีอื่น/โปรแกรมนัดชิง/ขบวนพาเหรด/ทำเนียบคงอยู่
+  const keys = new Set(Object.keys(savedDraws));
+  if (lastSheetData && dataYear) Object.keys(groupByYear(lastSheetData)[dataYear] || {}).forEach(k => { if (k.indexOf('__') !== 0) keys.add(k); });
+  keys.forEach(k => resetComboOnSheet(k));
   Object.keys(savedDraws).forEach(k => delete savedDraws[k]);
   Object.keys(scheduleExtras).forEach(k => delete scheduleExtras[k]);
   saveScheduleExtras();
   clearBracketUI();
-  resetAllOnSheet();
-  if (finalsStore || localStorage.getItem(FINALS_KEY)) { finalsState(); finalsPushToSheet(); } // ผลกรีฑา/คะแนนไม่ใช่ผลจับสลาก ให้คงอยู่
-  if (window.pdHasData && pdHasData()) pdPush(); if (window.hallHasData && hallHasData()) hallPush(); // ผลจับสลากขบวนพาเหรดคงอยู่หลังรีเซ็ตสายการแข่งขัน
-  saveSettingsToSheet(); // รีเซ็ตทั้งหมดล้างแถวใน Sheet ทั้งแผ่น จึงบันทึกค่าธีม/ชื่อ/ปีกลับเข้าไปใหม่
   document.getElementById('sport-select').value = ''; document.getElementById('gender-select').value = ''; document.getElementById('level-select').value = '';
   document.getElementById('confirm-modal').classList.add('hidden');
 }
@@ -1513,7 +1607,7 @@ function renderCurrentSchedulePage() {
       <div style="display:inline-block;vertical-align:middle;text-align:center;">
         <h2 class="text-lg font-bold text-slate-900 mb-1">${header}</h2>
         <p class="font-bold text-slate-700" style="font-size:15px;line-height:1.35;">${fullTitle()}</p>
-        <p class="font-semibold text-slate-500" style="font-size:12px;line-height:1.35;">โรงเรียนเสลภูมิพิทยาคม ประจำปี ${eventYear}</p>
+        <p class="font-semibold text-slate-500" style="font-size:12px;line-height:1.35;">โรงเรียนเสลภูมิพิทยาคม ประจำปี ${shownYear()}</p>
       </div>
     </div>
     <div class="mb-6 p-4 bg-white" style="margin-top:10px;border:var(--frame-w, 3px) solid var(--frame-color, #111);position:relative;text-align:center;">
@@ -2007,7 +2101,7 @@ async function exportJPG(scope = 'current') {
 }
 
 // ===== หัวกระดาษมาตรฐาน (โลโก้ซ้าย + 3 บรรทัด) ใช้เหมือนหน้าโปรแกรมการแข่งขัน =====
-function headerLinesFor(line1) { return { line1: line1, line2: fullTitle(), line3: 'โรงเรียนเสลภูมิพิทยาคม ประจำปี ' + eventYear }; }
+function headerLinesFor(line1) { return { line1: line1, line2: fullTitle(), line3: 'โรงเรียนเสลภูมิพิทยาคม ประจำปี ' + shownYear() }; }
 function headerLogoSrc() { const el = document.querySelector('[data-template-id="school-logo"]'); return el ? el.src : ''; }
 function headerHTML(h) {
   const logo = headerLogoSrc();
@@ -2045,10 +2139,10 @@ const MASTER_DEFAULT_VENUE = 'สนามกีฬาโรงเรียน�
 const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 let masterStore = {};
-try { masterStore = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}') || {}; } catch (e) { masterStore = {}; }
+try { masterStore = JSON.parse(lsGet(MASTER_KEY) || '{}') || {}; } catch (e) { masterStore = {}; }
 let masterSport = MASTER_SPORTS[0];
 let masterDragFrom = null;
-function saveMasterStore() { try { localStorage.setItem(MASTER_KEY, JSON.stringify(masterStore)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } }
+function saveMasterStore() { try { lsSet(MASTER_KEY, JSON.stringify(masterStore)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } }
 function masterState(sport) {
   const cfg = masterCfg(sport);
   if (!masterStore[sport]) {
@@ -2320,7 +2414,7 @@ function masterHeaderLines(model) {
   return {
     title: fullTitle(),
     head: headerLinesFor('โปรแกรมการแข่งขันกีฬา ' + model.sport),
-    line2: 'โปรแกรมการแข่งขัน' + model.sport + ' กีฬา-กรีฑาคณะสี ประจำปีการศึกษา ' + eventYear,
+    line2: 'โปรแกรมการแข่งขัน' + model.sport + ' กีฬา-กรีฑาคณะสี ประจำปีการศึกษา ' + shownYear(),
     dates: masterDateRangeText(model.st),
     venue: 'ณ ' + masterVenueText(),
     teams: teams,
@@ -2579,7 +2673,7 @@ function finalsDefaultEvents() {
 }
 function finalsState() {
   if (!finalsStore) {
-    try { finalsStore = JSON.parse(localStorage.getItem(FINALS_KEY) || 'null'); } catch (e) { finalsStore = null; }
+    try { finalsStore = JSON.parse(lsGet(FINALS_KEY) || 'null'); } catch (e) { finalsStore = null; }
     if (!finalsStore || !Array.isArray(finalsStore.events)) finalsStore = { date1: '', date2: '', events: finalsDefaultEvents(), results: {}, pts: {}, nextId: 1000 };
   }
   finalsStore.pts = Object.assign({}, FINALS_DEFAULT_PTS, finalsStore.pts || {});
@@ -2604,8 +2698,9 @@ function finalsPushToSheet() {
   finalsLastRaw = Object.keys(enc).sort().map(k => enc[k]).join('');
   saveComboToSheet(FINALS_SHEET_KEY, enc);
 }
+function finalsFlush() { if (finalsSyncTimer && finalsStore) finalsPushToSheet(); }
 function saveFinals() {
-  try { localStorage.setItem(FINALS_KEY, JSON.stringify(finalsStore)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
+  try { lsSet(FINALS_KEY, JSON.stringify(finalsStore)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
   clearTimeout(finalsSyncTimer);
   finalsSyncTimer = setTimeout(finalsPushToSheet, 700);
 }
@@ -2617,7 +2712,7 @@ function applyFinalsFromSheet(slots) {
     const obj = finalsDecode(slots);
     if (!obj || !Array.isArray(obj.events)) return false;
     finalsStore = obj; finalsLastRaw = raw;
-    try { localStorage.setItem(FINALS_KEY, JSON.stringify(finalsStore)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
+    try { lsSet(FINALS_KEY, JSON.stringify(finalsStore)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
     const fp = document.getElementById('finals-page');
     if (fp && fp.style.display !== 'none') renderFinals();
     return true;
@@ -2982,10 +3077,10 @@ fetchSettingsOnly();
 
   // ---------- ข้อมูล ----------
   let st = { turn: [], secret: Array(6).fill(null), picked: 0, revealed: 0 };
-  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.turn) && Array.isArray(r.secret)) st = Object.assign(st, r); } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+  try { const r = JSON.parse(lsGet(KEY)); if (r && Array.isArray(r.turn) && Array.isArray(r.secret)) st = Object.assign(st, r); } catch (e) { /* ใช้ค่าเริ่มต้น */ }
   let syncTimer = null, lastRaw = '', busy = false, built = false, pageOpen = false;
   const hasData = () => st.turn.length > 0;
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } }
+  function persist() { try { lsSet(KEY, JSON.stringify(st)); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } }
   function push() { clearTimeout(syncTimer); const enc = finalsEncode(st); lastRaw = Object.keys(enc).sort().map(k => enc[k]).join(''); saveComboToSheet(SHEET_KEY, enc); }
   function save() { persist(); clearTimeout(syncTimer); syncTimer = setTimeout(push, 700); }
   function presetData() { return hasData() ? finalsEncode(st) : null; }
@@ -2994,6 +3089,12 @@ fetchSettingsOnly();
     const old = st.revealed; st = o; persist();
     if (built && pageOpen) { if (animate && st.revealed > old) syncView(old); else syncView(-1); }
   }
+  function reloadYear() {
+    st = { turn: [], secret: Array(6).fill(null), picked: 0, revealed: 0 }; lastRaw = ''; clearTimeout(syncTimer); syncTimer = null; busy = false;
+    try { const r = JSON.parse(lsGet(KEY)); if (r && Array.isArray(r.turn) && Array.isArray(r.secret)) st = Object.assign(st, r); } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+    if (built && pageOpen) syncView(-1);
+  }
+  function flushYear() { if (syncTimer) push(); }
   function applyFromSheet(slots) {
     if (busy || !slots || !Object.keys(slots).length) return false;
     const raw = Object.keys(slots).filter(k => /^c\d+$/.test(k)).sort().map(k => slots[k]).join('');
@@ -3277,7 +3378,7 @@ fetchSettingsOnly();
 
   window.pdOpen = open; window.pdBack = back; window.pdShuffleTurn = shuffleTurn; window.pdPick = pick; window.pdReveal = reveal; window.pdReset = resetAll; window.pdToggleManual = toggleManual; window.pdExport = exportFile;
   window.pdApplyFromSheet = applyFromSheet; window.pdPresetData = presetData; window.pdApplyPreset = applyPreset; window.pdHasData = hasData; window.pdPush = push;
-  window.pdRenderCanvas = renderCanvas;
+  window.pdRenderCanvas = renderCanvas; window.pdReloadYear = reloadYear; window.pdFlush = flushYear;
 })();
 
 </script>
