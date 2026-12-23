@@ -97,6 +97,48 @@
 #pd-stage .pd-sel{outline:4px dashed #2563eb;outline-offset:3px;border-radius:6px}
 @keyframes pdflash{0%{opacity:.95}100%{opacity:0}}
 @keyframes pdbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+/* ===== ทำเนียบแชมป์เจ้าภาพ ===== */
+#hall-page .hl-wrap{max-width:1080px;margin:0 auto}
+#hall-page .hl-head{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 0 4px}
+#hall-page .hl-note{text-align:center;font-size:13px;color:#64748b;margin-bottom:6px}
+#hall-page h2.hl-sec{font-size:18px;font-weight:700;margin:24px 0 10px;display:flex;align-items:center;gap:8px;color:#0f172a}
+#hall-page h2.hl-sec:after{content:"";flex:1;height:2px;background:#e2e8f0}
+#hall-page .hl-next{background:#fff;border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:16px;box-shadow:0 4px 14px rgba(0,0,0,.08);border-left:10px solid var(--c)}
+#hall-page .hl-next .big{font-size:44px}#hall-page .hl-next .l1{font-size:13px;color:#64748b;font-weight:600}#hall-page .hl-next .l2{font-size:22px;font-weight:700;color:#0f172a}#hall-page .hl-next .l3{font-size:14px;color:#334155}
+#hall-page .hl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+#hall-page .hl-stat{background:#fff;border-radius:12px;padding:10px 12px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+#hall-page .hl-stat b{display:block;font-size:20px;color:#0f172a}#hall-page .hl-stat span{font-size:12px;color:#64748b;font-weight:600}
+#hall-page .hl-teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#hall-page .hl-tm{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.07);text-align:center;opacity:.55}
+#hall-page .hl-tm.on{opacity:1}
+#hall-page .hl-tm .top{height:34px;background:var(--c);color:var(--f);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:16px}
+#hall-page .hl-tm .cnt{font-size:30px;font-weight:700;padding:6px 0 0;color:#0f172a}#hall-page .hl-tm .cnt small{font-size:13px;color:#64748b;font-weight:600}
+#hall-page .hl-tm .st{font-size:13px;color:#64748b;padding:0 6px 10px;min-height:32px}#hall-page .hl-tm .cups{font-size:16px;letter-spacing:2px}
+#hall-page .hl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:16px}
+@media(max-width:520px){#hall-page .hl-grid{grid-template-columns:1fr}}
+#hall-page .hl-card{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.1);display:flex;position:relative}
+#hall-page .hl-card .yr{width:104px;background:linear-gradient(180deg,var(--c),var(--d));color:var(--f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 4px}
+#hall-page .hl-card .yr .n{font-size:32px;font-weight:700;line-height:1}#hall-page .hl-card .yr .s{font-size:12px;font-weight:600;opacity:.9}#hall-page .hl-card .yr .tro{font-size:34px}
+#hall-page .hl-card .bd{flex:1;padding:14px 16px;min-width:0}
+#hall-page .hl-card .nm{font-size:24px;font-weight:700;color:var(--c)}#hall-page .hl-card .nm span{font-size:14px;color:#64748b;font-weight:600;margin-left:4px}
+#hall-page .hl-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#hall-page .hl-badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e}
+#hall-page .hl-sc{margin:8px 0 10px;display:grid;gap:5px}
+#hall-page .hl-sc .r{display:grid;grid-template-columns:54px 1fr 54px;gap:8px;align-items:center;font-size:12px;color:#64748b;font-weight:600}
+#hall-page .hl-sc .b{height:9px;border-radius:5px;background:#eef2f7;overflow:hidden}#hall-page .hl-sc .b i{display:block;height:100%;background:var(--c);border-radius:5px}
+#hall-page .hl-sc .r.tot{color:#0f172a;font-size:13px}
+#hall-page .hl-host{border-radius:12px;background:#f4f1ea;padding:9px 12px;font-size:13px;line-height:1.35;border:1.5px dashed var(--c);color:#334155}
+#hall-page .hl-host b{font-size:15px;color:#0f172a}
+#hall-page .hl-act{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+#hall-page .hl-act button{border:0;background:rgba(15,23,42,.08);border-radius:8px;width:28px;height:28px;cursor:pointer;font-size:14px}
+#hall-page .hl-empty{padding:30px;text-align:center;color:#64748b;background:#fff;border-radius:16px}
+#hall-page .hl-form{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+#hall-page .hl-form .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+#hall-page .hl-form label{font-size:12px;font-weight:600;color:#64748b;display:flex;flex-direction:column;gap:3px}
+#hall-page .hl-form input,#hall-page .hl-form select{font-size:14px;padding:7px 10px;border:1.5px solid #e2e8f0;border-radius:8px;width:120px;background:#fff;color:#0f172a}
+#hall-page .hl-hint{font-size:12px;color:#64748b;margin-top:8px}
+#fx-confetti{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:99999}
+
 </style>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
  </head>
@@ -193,7 +235,7 @@
     <div class="header-title">
      <h1 data-template-id="page-title" class="canva-text text-2xl font-bold" style="color: var(--title-color); font-weight: 700; font-style: normal; font-size: 32px;"><div id="page-title-name">หลังเขียวเกมส์</div><div id="page-title-sub" style="font-size:20px;font-weight:600;margin-top:2px;">โรงเรียนเสลภูมิพิทยาคม ประจำปี <span id="page-title-year-num">2569</span></div></h1>
      <p data-template-id="page-subtitle" class="canva-text mt-1 text-sm" style="color: rgb(100, 116, 139); font-weight: 400; font-style: normal; font-size: 16px;">ลากทีมไปวางในช่อง 1-6 • ช่อง 1 และ 6 เป็นทีมวาง • 2 vs 3 / 4 vs 5 แข่งรอบแรก</p>
-    </div><div class="header-actions"><button onclick="goToSchedule()" class="px-4 py-2 rounded-lg font-semibold text-sm bg-green-600 text-white hover:bg-green-700 transition" data-template-id="schedule-btn" style="background: rgb(22, 163, 74); color: rgb(255, 255, 255); font-weight: 600; font-style: normal; font-size: 16px;">โปรแกรมการแข่งขัน</button><button onclick="openMasterPage()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#0f766e;font-size:16px;">โปรแกรมรวม</button><button onclick="openFinalsPage()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#b45309;font-size:16px;">โปรแกรมนัดชิง</button><button onclick="pdOpen()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#7e22ce;font-size:16px;">จับสลากขบวนพาเหรด</button></div>
+    </div><div class="header-actions"><button onclick="goToSchedule()" class="px-4 py-2 rounded-lg font-semibold text-sm bg-green-600 text-white hover:bg-green-700 transition" data-template-id="schedule-btn" style="background: rgb(22, 163, 74); color: rgb(255, 255, 255); font-weight: 600; font-style: normal; font-size: 16px;">โปรแกรมการแข่งขัน</button><button onclick="openMasterPage()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#0f766e;font-size:16px;">โปรแกรมรวม</button><button onclick="openFinalsPage()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#b45309;font-size:16px;">โปรแกรมนัดชิง</button><button onclick="pdOpen()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white transition ml-2" style="background:#7e22ce;font-size:16px;">จับสลากขบวนพาเหรด</button><button onclick="hallOpen()" class="px-4 py-2 rounded-lg font-semibold text-sm transition ml-2" style="background:#f59e0b;color:#3b2a05;font-size:16px;">🏆 ทำเนียบแชมป์เจ้าภาพ</button></div>
    </header>
    <main class="flex flex-col gap-6 max-w-5xl mx-auto">
     <div class="flex flex-col sm:flex-row gap-4 items-end">
@@ -370,6 +412,28 @@
    <div id="finals-admin-bar" class="no-print mx-auto mb-4 p-4 bg-white rounded-lg border" style="max-width:900px;"></div>
    <div class="mx-auto p-4 bg-white" style="max-width:900px;border:var(--frame-w, 3px) solid var(--frame-color, #111);"><div id="finals-content"></div></div>
   </div>
+  <div id="hall-page" style="display:none;" class="py-6 px-3">
+   <div class="no-print text-center mb-3 flex flex-wrap items-center justify-center gap-2">
+    <button onclick="hallBack()" class="px-4 py-2 rounded-lg font-semibold text-sm bg-gray-600 text-white hover:bg-gray-700 transition">← กลับหน้าจับสลาก</button>
+    <button id="hl-addbtn" onclick="hallToggleForm()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white" style="background:#16a34a;">+ เพิ่มแชมป์</button>
+    <button onclick="hallExport('doc')" class="px-4 py-2 rounded-lg font-semibold text-sm text-white" style="background:#2563eb;">ส่งออก Word</button>
+    <button onclick="hallExport('pdf')" class="px-4 py-2 rounded-lg font-semibold text-sm text-white" style="background:#dc2626;">PDF</button>
+    <button onclick="hallExport('jpg')" class="px-4 py-2 rounded-lg font-semibold text-sm text-white" style="background:#7c3aed;">JPG</button>
+   </div>
+   <div class="hl-wrap">
+    <div id="hl-head" class="mb-2"></div>
+    <div id="hl-form" class="hl-form no-print" style="display:none;"><div class="row">
+     <label>ปีที่แข่ง (พ.ศ.)<input id="hf-y" type="number"></label>
+     <label>คณะสีแชมป์<select id="hf-t"></select></label>
+     <label>สัดส่วนกีฬา (%)<input id="hf-sp" type="number" step="0.01" placeholder="ไม่ระบุก็ได้"></label>
+     <label>สัดส่วนกรีฑา (%)<input id="hf-at" type="number" step="0.01" placeholder="ไม่ระบุก็ได้"></label>
+     <label>คะแนนรวม<input id="hf-tot" type="number" step="0.01" placeholder="ไม่ระบุก็ได้"></label>
+     <button id="hf-save" onclick="hallFormSave()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white" style="background:#16a34a;">+ บันทึกเข้าทำเนียบ</button>
+     <button onclick="hallToggleForm(false)" class="px-4 py-2 rounded-lg font-semibold text-sm bg-gray-200 text-gray-700">ยกเลิก</button></div>
+     <div class="hl-hint">ปกติปุ่ม “บันทึกแชมป์เข้าทำเนียบ” ในแท็บ “คะแนนรวม” ของหน้าโปรแกรมนัดชิงจะกรอกให้เอง ช่องนี้ไว้เพิ่มประวัติปีเก่าหรือแก้ไข</div></div>
+    <div id="hl-body"></div>
+   </div>
+  </div>
   <div id="parade-page" style="display:none;" class="py-6 px-3">
    <div class="no-print text-center mb-3 flex flex-wrap items-center justify-center gap-2">
     <button onclick="pdBack()" class="px-4 py-2 rounded-lg font-semibold text-sm bg-gray-600 text-white hover:bg-gray-700 transition">← กลับหน้าจับสลาก</button>
@@ -449,7 +513,7 @@ async function loadDrawsFromSheet(isInitial) {
     if (localChangeCounter !== counterAtStart || sheetOps.length || sheetOpRunning || lastSheetWriteAt >= fetchStartedAt) return;
     applySettingsFromSheet(data[SETTINGS_SHEET_KEY]);
     if (typeof applyFinalsFromSheet === 'function') applyFinalsFromSheet(data[FINALS_SHEET_KEY]);
-    if (window.pdApplyFromSheet) pdApplyFromSheet(data['__parade__||']);
+    if (window.pdApplyFromSheet) pdApplyFromSheet(data['__parade__||']); if (window.hallApplyFromSheet) hallApplyFromSheet(data['__hall__||']);
     Object.keys(savedDraws).forEach(k => delete savedDraws[k]);
     Object.entries(data).forEach(([key, slots]) => {
       const clean = sanitizeSlots(slots);
@@ -552,7 +616,7 @@ function handleYearEdit(el) {
     try { localStorage.setItem('sportsDrawEventYear', eventYear); } catch (e) {}
     applyEventYear();
     updateDocumentTitle();
-    saveSettingsToSheet();
+    if (!(window.hallAutoTheme && hallAutoTheme())) saveSettingsToSheet();
   } else {
     el.textContent = eventYear;
   }
@@ -732,7 +796,7 @@ async function fetchSettingsOnly() {
   try {
     const res = await fetch(SHEET_API_URL);
     const data = await res.json();
-    if (!sheetOps.length && !sheetOpRunning) { applySettingsFromSheet(data[SETTINGS_SHEET_KEY]); applyFinalsFromSheet(data[FINALS_SHEET_KEY]); if (window.pdApplyFromSheet) pdApplyFromSheet(data['__parade__||']); }
+    if (!sheetOps.length && !sheetOpRunning) { applySettingsFromSheet(data[SETTINGS_SHEET_KEY]); applyFinalsFromSheet(data[FINALS_SHEET_KEY]); if (window.pdApplyFromSheet) pdApplyFromSheet(data['__parade__||']); if (window.hallApplyFromSheet) hallApplyFromSheet(data['__hall__||']); }
   } catch (e) { /* โหลดไม่สำเร็จ ใช้ค่าที่จำไว้ในเครื่อง */ }
 }
 function initHostSelect() {
@@ -1230,7 +1294,7 @@ function executeReset() {
   clearBracketUI();
   resetAllOnSheet();
   if (finalsStore || localStorage.getItem(FINALS_KEY)) { finalsState(); finalsPushToSheet(); } // ผลกรีฑา/คะแนนไม่ใช่ผลจับสลาก ให้คงอยู่
-  if (window.pdHasData && pdHasData()) pdPush(); // ผลจับสลากขบวนพาเหรดคงอยู่หลังรีเซ็ตสายการแข่งขัน
+  if (window.pdHasData && pdHasData()) pdPush(); if (window.hallHasData && hallHasData()) hallPush(); // ผลจับสลากขบวนพาเหรดคงอยู่หลังรีเซ็ตสายการแข่งขัน
   saveSettingsToSheet(); // รีเซ็ตทั้งหมดล้างแถวใน Sheet ทั้งแผ่น จึงบันทึกค่าธีม/ชื่อ/ปีกลับเข้าไปใหม่
   document.getElementById('sport-select').value = ''; document.getElementById('gender-select').value = ''; document.getElementById('level-select').value = '';
   document.getElementById('confirm-modal').classList.add('hidden');
@@ -2885,8 +2949,9 @@ function renderFinals() {
   let extra = '';
   if (finalsTab === 'score') {
     extra = spec.top
-      ? '<div class="no-print text-center mt-3"><b>เจ้าภาพปีถัดไป (ตามคะแนนรวม): คณะสี' + escapeXML(teamData[spec.top.id].name) + '</b>' + (isAdmin ? ' <button onclick="finalsUseHost(\'' + spec.top.id + '\')" class="ml-2 px-3 py-1 rounded text-white text-sm" style="background:#0f766e;">ตั้งเป็นธีมเจ้าภาพ</button>' : '') + '</div>'
-      : '<div class="no-print text-center mt-3 text-sm text-slate-500">ยังไม่มีคณะอันดับ 1 เพียงคณะเดียว (ยังไม่มีผล หรือคะแนนเท่ากัน)</div>';
+      ? '<div class="no-print text-center mt-3"><b>เจ้าภาพปีถัดไป (ตามคะแนนรวม): คณะสี' + escapeXML(teamData[spec.top.id].name) + '</b>' + (isAdmin ? ' <button onclick="hallSaveChampion(\'' + spec.top.id + '\')" class="ml-2 px-3 py-1 rounded text-white text-sm" style="background:#d97706;">🏆 บันทึกแชมป์ปี ' + eventYear + ' เข้าทำเนียบ</button> <button onclick="finalsUseHost(\'' + spec.top.id + '\')" class="ml-2 px-3 py-1 rounded text-white text-sm" style="background:#0f766e;">ตั้งเป็นธีมเจ้าภาพ</button>' : '') + '</div>'
+      : '<div class="no-print text-center mt-3 text-sm text-slate-500">ยังไม่มีคณะอันดับ 1 เพียงคณะเดียว (ยังไม่มีผล หรือคะแนนเท่ากัน)'
+        + (isAdmin ? '<div class="mt-2">ตัดสินเสมอแล้ว? เลือกแชมป์เอง: <select id="hl-tie" class="border rounded px-2 py-1">' + teamIds.map(id => '<option value="' + id + '">' + escapeXML(teamData[id].name) + '</option>').join('') + '</select> <button onclick="hallSaveChampion(document.getElementById(\'hl-tie\').value)" class="ml-1 px-3 py-1 rounded text-white text-sm" style="background:#d97706;">🏆 บันทึกเข้าทำเนียบ</button></div>' : '') + '</div>';
   }
   document.getElementById('finals-content').innerHTML = gHTML(spec) + extra;
 }
@@ -3105,7 +3170,7 @@ fetchSettingsOnly();
     const bd = document.createElement('div'); bd.style.cssText = 'position:absolute;left:0;top:0;width:1600px;height:590px;background:rgba(15,23,42,.6);opacity:0;transition:opacity .6s;z-index:20;pointer-events:none'; stage.appendChild(bd);
     const cap = document.createElement('div'); cap.style.cssText = 'position:absolute;left:0;top:34px;width:1600px;text-align:center;color:#fff;font-weight:700;font-size:44px;text-shadow:0 3px 10px rgba(0,0,0,.6);z-index:40;opacity:0;transition:opacity .5s;pointer-events:none'; stage.appendChild(cap);
     const go = step => {
-      if (step >= 6) { bd.remove(); cap.remove(); busy = false; syncView(-1); return; }
+      if (step >= 6) { bd.remove(); cap.remove(); busy = false; syncView(-1); if (window.fxConfetti) fxConfetti(); return; }
       const k = REV[step], id = st.secret[k], tk = toks[id], el = standEls[k], sl = slots[STAND_SLOT[k]], team = tOf(id);
       $('pd-status').textContent = 'กำลังเปิดผลอัฒจันทร์ที่ ' + (k + 1) + ' ...';
       const S = 5.6, dx = 800 - (sl.x + SW / 2), dy = 305 - (BASE - SH / 2);
@@ -3215,5 +3280,157 @@ fetchSettingsOnly();
   window.pdRenderCanvas = renderCanvas;
 })();
 
+</script>
+<script>
+/* ===== ทำเนียบแชมป์เจ้าภาพ + เอฟเฟกต์ฉลอง ===== */
+(function () {
+  const KEY = 'sportsDrawHall', SHEET_KEY = '__hall__||';
+  const $ = id => document.getElementById(id);
+  const TEAMS = Object.keys(teamData).map(id => ({ id: id, n: teamData[id].name, c: teamData[id].color }));
+  const tOf = id => TEAMS.find(t => t.id === id);
+  const lum = hex => { const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16) + .7152 * f((n >> 8) & 255) + .0722 * f(n & 255); };
+  const onCol = hex => (1.05 / (lum(hex) + .05) >= 2.5 ? '#fff' : '#3b2a05');
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const r = Math.round((n >> 16) * (1 - k)), g = Math.round(((n >> 8) & 255) * (1 - k)), b = Math.round((n & 255) * (1 - k)); return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join(''); };
+  const isAdmin = () => currentMode === 'admin';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const f2 = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
+
+  // ---------- ข้อมูล ----------
+  let recs = null;
+  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.recs)) recs = r.recs; } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+  if (!recs) recs = [{ y: 2569, t: 'parichat', sp: null, at: null, tot: null }]; // ปาริชาตเป็นแชมป์ปี 2569 (เริ่มต้นทำเนียบ)
+  let lastRaw = '', timer = null, editY = null, open = false;
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ recs: recs })); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } };
+  function push() { clearTimeout(timer); const enc = finalsEncode({ recs: recs }); lastRaw = Object.keys(enc).sort().map(k => enc[k]).join(''); saveComboToSheet(SHEET_KEY, enc); }
+  function save() { persist(); clearTimeout(timer); timer = setTimeout(push, 700); }
+  function applyFromSheet(slots) {
+    if (!slots || !Object.keys(slots).length) return false;
+    const raw = Object.keys(slots).filter(k => /^c\d+$/.test(k)).sort().map(k => slots[k]).join('');
+    if (!raw || raw === lastRaw) return false;
+    try { const o = finalsDecode(slots); if (!o || !Array.isArray(o.recs)) return false; lastRaw = raw; recs = o.recs.filter(r => r && teamData[r.t] && +r.y > 2000); persist(); if (open) render(); return true; } catch (e) { return false; }
+  }
+  function calc() { const c = {}; return recs.slice().sort((a, b) => a.y - b.y).map(r => { c[r.t] = (c[r.t] || 0) + 1; return Object.assign({}, r, { ed: c[r.t] }); }); }
+  const hostFor = year => { const r = calc().find(x => x.y === year - 1); return r ? { t: r.t, ed: r.ed, y: r.y } : null; };
+  function autoTheme() {
+    if (!isAdmin()) return false; const h = hostFor(parseInt(eventYear, 10)); if (!h) return false;
+    if (themeHost === h.t && eventEdition === String(h.ed) && !customTitle) return false;
+    themeHost = h.t; customTitle = ''; eventEdition = String(h.ed);
+    try { localStorage.setItem('sportsDrawEdition', eventEdition); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
+    applyTheme(); saveSettingsToSheet(); return true;
+  }
+  function upsert(rec, oldY) {
+    recs = recs.filter(r => r.y !== rec.y && r.y !== oldY); recs.push(rec); recs.sort((a, b) => a.y - b.y); save(); autoTheme();
+  }
+  function saveChampion(id) {
+    const row = finalsScores().find(r => r.id === id); if (!row) return;
+    const y = parseInt(eventYear, 10), ex = recs.find(r => r.y === y);
+    const msg = 'บันทึกคณะสี' + teamData[id].name + ' เป็นแชมป์ปี ' + y + ' เข้าทำเนียบ?\n(คณะนี้จะได้สิทธิ์จัดการแข่งขันปี ' + (y + 1) + ')' + (ex ? '\n\nมีข้อมูลปี ' + y + ' อยู่แล้ว ระบบจะเขียนทับ' : '');
+    if (!confirm(msg)) return;
+    upsert({ y: y, t: id, sp: Math.round(row.spShare * 10000) / 100, at: Math.round(row.atShare * 10000) / 100, tot: Math.round(row.total * 100) / 100 }, y);
+    showSuccessToast('บันทึกแชมป์เข้าทำเนียบแล้ว'); fxConfetti([teamData[id].color, '#fbbf24', '#ffffff']);
+  }
+
+  // ---------- หน้าจอ ----------
+  function render() {
+    $('hl-head').innerHTML = headerHTML(headerLinesFor('ทำเนียบแชมป์เจ้าภาพ'));
+    $('hl-addbtn').style.display = isAdmin() ? '' : 'none';
+    if (!isAdmin()) $('hl-form').style.display = 'none';
+    const L = calc(), cnt = {}; L.forEach(r => { cnt[r.t] = Math.max(cnt[r.t] || 0, r.ed); });
+    const last = L[L.length - 1];
+    let html = '<h2 class="hl-sec">🔥 เจ้าภาพครั้งถัดไป</h2>';
+    if (!last) html += '<div class="hl-empty">ยังไม่มีข้อมูลในทำเนียบ' + (isAdmin() ? ' กด “+ เพิ่มแชมป์” เพื่อเริ่มบันทึก' : '') + '</div>';
+    else { const t = tOf(last.t); html += '<div class="hl-next" style="--c:' + t.c + '"><div class="big">🔥</div><div><div class="l1">ปี ' + (last.y + 1) + ' เจ้าภาพคือคณะสี' + esc(t.n) + ' (แชมป์ปี ' + last.y + ')</div><div class="l2">หลังเขียว - ' + esc(t.n) + 'เกมส์ ครั้งที่ ' + last.ed + '</div><div class="l3">เมื่อตั้งปีเป็น ' + (last.y + 1) + ' ชื่อและสีธีมนี้จะใช้ทั้งเว็บอัตโนมัติ</div></div></div>'; }
+    // สถิติเสริม
+    const best = L.filter(r => typeof r.tot === 'number').sort((a, b) => b.tot - a.tot)[0];
+    let streak = 0, streakT = '', cur = 0, curT = '', prevY = null;
+    L.forEach(r => { cur = (r.t === curT && prevY === r.y - 1) ? cur + 1 : 1; curT = r.t; prevY = r.y; if (cur > streak) { streak = cur; streakT = r.t; } });
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    if (L.length) html += '<div class="hl-stats"><div class="hl-stat"><b>' + L.length + ' ปี</b><span>ปีที่บันทึกในทำเนียบ</span></div>'
+      + '<div class="hl-stat"><b>' + (top ? 'คณะสี' + esc(tOf(top).n) : '-') + '</b><span>แชมป์มากที่สุด (' + (top ? cnt[top] : 0) + ' ครั้ง)</span></div>'
+      + '<div class="hl-stat"><b>' + (streak > 1 ? 'คณะสี' + esc(tOf(streakT).n) + ' ' + streak + ' ปี' : 'ยังไม่มี') + '</b><span>แชมป์ติดต่อกันนานที่สุด</span></div>'
+      + '<div class="hl-stat"><b>' + (best ? f2(best.tot) + ' (' + esc(tOf(best.t).n) + ' ' + best.y + ')' : 'ยังไม่มีข้อมูล') + '</b><span>คะแนนรวมสูงสุดตลอดกาล</span></div></div>';
+    html += '<h2 class="hl-sec">🏆 สถิติแชมป์ของแต่ละคณะสี</h2><div class="hl-teams">' + TEAMS.map(t => { const n = cnt[t.id] || 0; return '<div class="hl-tm' + (n ? ' on' : '') + '" style="--c:' + t.c + ';--f:' + onCol(t.c) + '"><div class="top">' + esc(t.n) + '</div><div class="cnt">' + n + '<small> ครั้ง</small></div><div class="cups">' + ('🏆'.repeat(n) || '–') + '</div><div class="st">' + (n ? 'จัดเกมส์ถึง “ครั้งที่ ' + n + '”' : 'ยังไม่เคยเป็นแชมป์') + '</div></div>'; }).join('') + '</div>';
+    html += '<h2 class="hl-sec">📜 ทำเนียบแชมป์รายปี</h2>';
+    if (!L.length) html += '<div class="hl-empty">ยังไม่มีข้อมูล</div>';
+    else {
+      const bar = (lb, v, c) => v == null ? '' : '<div class="r ' + (c || '') + '"><span>' + lb + '</span><div class="b"><i style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></div><span style="text-align:right">' + f2(v) + (c ? '' : '%') + '</span></div>';
+      html += '<div class="hl-grid">' + L.slice().reverse().map(r => {
+        const t = tOf(r.t);
+        const act = isAdmin() ? '<div class="hl-act no-print"><button title="แก้ไข" onclick="hallEdit(' + r.y + ')">✎</button><button title="ลบ" onclick="hallDelete(' + r.y + ')">🗑</button></div>' : '';
+        const sc = (r.sp == null && r.at == null && r.tot == null) ? '<div class="hl-sc"><div style="font-size:12px;color:#94a3b8;font-weight:600">ไม่มีข้อมูลคะแนน</div></div>' : '<div class="hl-sc">' + bar('กีฬา', r.sp) + bar('กรีฑา', r.at) + bar('รวม', r.tot, 'tot') + '</div>';
+        return '<div class="hl-card" style="--c:' + t.c + ';--d:' + shade(t.c, .35) + ';--f:' + onCol(t.c) + '">' + act + '<div class="yr"><div class="tro">🏆</div><div class="n">' + r.y + '</div><div class="s">แชมป์รวม</div></div><div class="bd"><div class="nm">คณะสี' + esc(t.n) + '<span>เจ้าเหรียญ กีฬา+กรีฑา</span></div>' + sc + '<div class="hl-host">ได้สิทธิ์จัดการแข่งขันปี <b>' + (r.y + 1) + '</b><br><b>“หลังเขียว - ' + esc(t.n) + 'เกมส์ ครั้งที่ ' + r.ed + '”</b></div></div></div>';
+      }).join('') + '</div>';
+    }
+    $('hl-body').innerHTML = html;
+    $('hf-t').innerHTML = TEAMS.map(t => '<option value="' + t.id + '">' + esc(t.n) + '</option>').join('');
+  }
+  function toggleForm(show) {
+    const f = $('hl-form'); const on = typeof show === 'boolean' ? show : f.style.display === 'none'; f.style.display = on ? '' : 'none';
+    if (on && editY === null) { const L = calc(), last = L[L.length - 1]; $('hf-y').value = last ? last.y + 1 : parseInt(eventYear, 10); ['hf-sp', 'hf-at', 'hf-tot'].forEach(i => { $(i).value = ''; }); $('hf-save').textContent = '+ บันทึกเข้าทำเนียบ'; }
+    if (!on) editY = null;
+  }
+  function formSave() {
+    const y = parseInt($('hf-y').value, 10); if (!(y > 2000 && y < 3000)) { alert('กรุณากรอกปี พ.ศ. ให้ถูกต้อง'); return; }
+    const num = id => { const v = $(id).value.trim(); return v === '' || isNaN(+v) ? null : +v; };
+    if (recs.some(r => r.y === y) && editY !== y && !confirm('มีข้อมูลปี ' + y + ' อยู่แล้ว ต้องการเขียนทับหรือไม่?')) return;
+    upsert({ y: y, t: $('hf-t').value, sp: num('hf-sp'), at: num('hf-at'), tot: num('hf-tot') }, editY);
+    editY = null; $('hl-form').style.display = 'none'; render();
+  }
+  function edit(y) {
+    const r = recs.find(x => x.y === y); if (!r) return; editY = y; $('hl-form').style.display = '';
+    $('hf-y').value = r.y; $('hf-t').value = r.t; $('hf-sp').value = r.sp == null ? '' : r.sp; $('hf-at').value = r.at == null ? '' : r.at; $('hf-tot').value = r.tot == null ? '' : r.tot; $('hf-save').textContent = '✔ บันทึกการแก้ไข';
+    $('hl-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function del(y) {
+    if (!confirm('ลบแชมป์ปี ' + y + ' ออกจากทำเนียบ? (เลข “ครั้งที่” ของคณะสีในปีถัดๆ ไปจะนับใหม่)')) return;
+    recs = recs.filter(r => r.y !== y); save(); render();
+  }
+  function openPage() {
+    ['bracket-page', 'schedule-page', 'master-page', 'finals-page', 'parade-page'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
+    $('hall-page').style.display = ''; open = true; render(); window.scrollTo(0, 0);
+  }
+  function back() { $('hall-page').style.display = 'none'; $('bracket-page').style.display = ''; open = false; }
+
+  // ---------- ส่งออก ----------
+  function spec() {
+    const L = calc().reverse(), cell = (t, o) => Object.assign({ t: String(t) }, o || {});
+    return {
+      header: headerLinesFor('ทำเนียบแชมป์เจ้าภาพ'), extra: [],
+      tables: [{ caption: '', widths: [70, 140, 90, 90, 90, 250], head: [{ t: 'ปี' }, { t: 'คณะสีแชมป์' }, { t: 'กีฬา' }, { t: 'กรีฑา' }, { t: 'รวม' }, { t: 'เจ้าภาพปีถัดไป' }],
+        rows: L.map(r => { const t = tOf(r.t), v = x => x == null ? '-' : f2(x); return [cell(r.y, { b: 1 }), cell('คณะสี' + t.n, { bg: t.c, fg: onCol(t.c), b: 1 }), cell(r.sp == null ? '-' : f2(r.sp) + '%'), cell(r.at == null ? '-' : f2(r.at) + '%'), cell(v(r.tot), { b: 1 }), cell('ปี ' + (r.y + 1) + ' : หลังเขียว - ' + t.n + 'เกมส์ ครั้งที่ ' + r.ed)]; }) }],
+      note: '', file: 'ทำเนียบแชมป์เจ้าภาพ'
+    };
+  }
+  async function exportFile(type) {
+    try {
+      const sp = spec();
+      if (type === 'doc') { const blob = new Blob(['\ufeff', gWord(sp)], { type: 'application/msword' }); downloadBlobFile(blob, sp.file + '.doc', 'application/msword'); return; }
+      if (!window.html2canvas || (type === 'pdf' && !window.jspdf)) { alert('ไลบรารีการบันทึกไฟล์ยังไม่พร้อม กรุณารอสักครู่'); return; }
+      showProgress(type === 'pdf' ? 'กำลังบันทึกไฟล์ PDF...' : 'กำลังบันทึกไฟล์ JPG...'); updateProgress(30, 'กำลังจับภาพตาราง...');
+      const trimmed = await gCaptureCanvas(gSVG(sp)); updateProgress(75, 'กำลังสร้างไฟล์...');
+      if (type === 'pdf') { const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4'), f = fitImageToA4(trimmed); pdf.addImage(trimmed.toDataURL('image/jpeg', 0.95), 'JPEG', f.offsetX, f.offsetY, f.renderW, f.renderH); downloadPdfBlob(pdf, sp.file + '.pdf'); }
+      else downloadDataUrl(trimmed.toDataURL('image/jpeg', 0.95), sp.file + '.jpg');
+      updateProgress(100, 'เสร็จสิ้น'); await new Promise(r => setTimeout(r, 250)); hideProgress(); showSuccessToast('บันทึกไฟล์สำเร็จ');
+    } catch (e) { hideProgress(); alert('เกิดข้อผิดพลาดในการบันทึกไฟล์: ' + e.message); }
+  }
+
+  // ---------- พลุกระดาษ ----------
+  let fxRun = false;
+  function fxConfetti(colors) {
+    if (fxRun) return; fxRun = true;
+    const cv = document.createElement('canvas'); cv.id = 'fx-confetti'; cv.width = innerWidth; cv.height = innerHeight; document.body.appendChild(cv);
+    const c = cv.getContext('2d'), cols = (colors && colors.length ? colors : ['#dc2626', '#b50da2', '#ec4899', '#ea580c', '#fbbf24', '#0ea5e9']), P = [];
+    for (let i = 0; i < 170; i++) { const side = i % 2; P.push({ x: side ? innerWidth + 10 : -10, y: innerHeight * (.55 + Math.random() * .3), vx: (side ? -1 : 1) * (4 + Math.random() * 9), vy: -(9 + Math.random() * 12), w: 6 + Math.random() * 8, h: 4 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[i % cols.length] }); }
+    const t0 = performance.now();
+    (function step(t) {
+      const el = t - t0; c.clearRect(0, 0, cv.width, cv.height);
+      P.forEach(p => { p.vy += .32; p.vx *= .992; p.x += p.vx; p.y += p.vy; p.r += p.vr; c.save(); c.globalAlpha = Math.max(0, Math.min(1, (4200 - el) / 900)); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); c.restore(); });
+      if (el < 4200) requestAnimationFrame(step); else { cv.remove(); fxRun = false; }
+    })(t0);
+  }
+
+  window.hallOpen = openPage; window.hallBack = back; window.hallToggleForm = toggleForm; window.hallFormSave = formSave; window.hallEdit = edit; window.hallDelete = del; window.hallExport = exportFile;
+  window.hallApplyFromSheet = applyFromSheet; window.hallAutoTheme = autoTheme; window.hallSaveChampion = saveChampion; window.hallPush = push; window.hallHasData = () => recs.length > 0; window.fxConfetti = fxConfetti;
+})();
 </script>
 </body></html>
