@@ -95,6 +95,7 @@
 @keyframes pdflyin{0%{transform:translateY(-260px) scale(.2);opacity:0}70%{transform:translateY(10px) scale(1.1);opacity:1}100%{transform:none;opacity:1}}
 #pd-stage.pd-man .pd-stand,#pd-stage.pd-man .pd-unit.tm{cursor:pointer}
 #pd-stage .pd-sel{outline:4px dashed #2563eb;outline-offset:3px;border-radius:6px}
+@keyframes pdflash{0%{opacity:.95}100%{opacity:0}}
 @keyframes pdbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
 </style>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
@@ -249,7 +250,7 @@
      <section class="flex-1" style="overflow:hidden;">
       <div id="bracket-diagram-scale-wrapper" style="transform-origin:top left;">
       <div class="relative" style="width:830px; height:510px;">
-       <svg class="absolute pointer-events-none" style="top:0;left:0;width:780px;height:460px;" viewBox="0 0 780 460"><path class="connector" d="M135,40 H480 V100"></path><path class="connector" d="M135,120 H220"></path><path class="connector" d="M135,200 H220"></path><path class="connector" d="M220,120 V160 H280"></path><path class="connector" d="M220,200 V160"></path><path class="connector" d="M400,160 H480 V130"></path><path class="connector" d="M480,100 V130"></path><path class="connector" d="M480,115 H510"></path><path class="connector" d="M630,115 H660 V210"></path><path class="connector" d="M135,270 H220"></path><path class="connector" d="M135,350 H220"></path><path class="connector" d="M220,270 V310 H280"></path><path class="connector" d="M220,350 V310"></path><path class="connector" d="M400,310 H480 V340"></path><path class="connector" d="M135,430 H480 V370"></path><path class="connector" d="M480,340 V370"></path><path class="connector" d="M480,355 H510"></path><path class="connector" d="M630,355 H660 V250"></path><path class="connector" d="M660,210 V250"></path><path class="connector" d="M660,230 H700"></path>
+       <svg class="absolute pointer-events-none" style="top:0;left:0;width:780px;height:460px;" viewBox="0 0 780 460"><path class="connector" d="M135,40 H480 V100"></path><path class="connector" d="M135,120 H220"></path><path class="connector" d="M135,200 H220"></path><path class="connector" d="M220,120 V160 H280"></path><path class="connector" d="M220,200 V160"></path><path class="connector" d="M400,160 H480 V100"></path><path class="connector" d="M480,100 H510"></path><path class="connector" d="M630,100 H660 V235"></path><path class="connector" d="M135,270 H220"></path><path class="connector" d="M135,350 H220"></path><path class="connector" d="M220,270 V310 H280"></path><path class="connector" d="M220,350 V310"></path><path class="connector" d="M400,310 H480 V370"></path><path class="connector" d="M135,430 H480 V370"></path><path class="connector" d="M480,370 H510"></path><path class="connector" d="M630,370 H660 V235"></path><path class="connector" d="M660,235 H700"></path>
        </svg>
        <div class="absolute flex flex-col" style="left:0px;top:0px;">
         <span class="text-[14px] text-slate-400 ml-4 mb-1">ทีมวาง</span>
@@ -286,20 +287,20 @@
            คู่ที่ 2</span>
         </div>
        </div>
-       <div class="absolute" style="left:417px;top:102px;width:54px;height:26px;line-height:26px;text-align:center;background:#fff;border-radius:6px;font-size:14px;font-weight:700;color:#475569;white-space:nowrap;pointer-events:none;">คู่ที่ 3</div>
-       <div class="absolute" style="left:510px;top:93px;">
+       <div class="absolute" style="left:417px;top:87px;width:54px;height:26px;line-height:26px;text-align:center;background:#fff;border-radius:6px;font-size:14px;font-weight:700;color:#475569;white-space:nowrap;pointer-events:none;">คู่ที่ 3</div>
+       <div class="absolute" style="left:510px;top:78px;">
         <div class="bracket-slot" data-slot="sf-1" style="position:relative;"><span class="absolute inset-0 flex items-center justify-center text-gray-400 opacity-30 text-center text-xs font-semibold pointer-events-none" style="font-size:11px;">ผู้ชนะ<br>
            คู่ที่ 3</span>
         </div>
        </div>
-       <div class="absolute" style="left:417px;top:342px;width:54px;height:26px;line-height:26px;text-align:center;background:#fff;border-radius:6px;font-size:14px;font-weight:700;color:#475569;white-space:nowrap;pointer-events:none;">คู่ที่ 4</div>
-       <div class="absolute" style="left:510px;top:333px;">
+       <div class="absolute" style="left:417px;top:357px;width:54px;height:26px;line-height:26px;text-align:center;background:#fff;border-radius:6px;font-size:14px;font-weight:700;color:#475569;white-space:nowrap;pointer-events:none;">คู่ที่ 4</div>
+       <div class="absolute" style="left:510px;top:348px;">
         <div class="bracket-slot" data-slot="sf-2" style="position:relative;"><span class="absolute inset-0 flex items-center justify-center text-gray-400 opacity-30 text-center text-xs font-semibold pointer-events-none" style="font-size:11px;">ผู้ชนะ<br>
            คู่ที่ 4</span>
         </div>
        </div>
-       <div class="absolute" style="left:547px;top:217px;width:102px;height:26px;line-height:26px;text-align:center;background:#fff;border-radius:6px;font-size:14px;font-weight:700;color:#475569;white-space:nowrap;pointer-events:none;">รอบชิงชนะเลิศ</div>
-       <div class="absolute" style="left:701.4px;top:205.65px;">
+       <div class="absolute" style="left:547px;top:222px;width:102px;height:26px;line-height:26px;text-align:center;background:#fff;border-radius:6px;font-size:14px;font-weight:700;color:#475569;white-space:nowrap;pointer-events:none;">รอบชิงชนะเลิศ</div>
+       <div class="absolute" style="left:701.4px;top:213px;">
         <div class="bracket-slot font-bold" data-slot="final" style="width:120px;height:44px;border-width:2px;position:relative;"><span class="absolute inset-0 flex items-center justify-center text-gray-400 opacity-30 text-center text-xs font-semibold pointer-events-none" style="font-size:11px;">ชนะเลิศ</span>
         </div>
        </div>
@@ -1454,7 +1455,7 @@ function renderCurrentSchedulePage() {
     <div class="mb-6 p-4 bg-white" style="margin-top:10px;border:var(--frame-w, 3px) solid var(--frame-color, #111);position:relative;text-align:center;">
       <span style="position:absolute;top:8px;right:12px;line-height:1;">${sportIconMarkup}</span>
       <svg width="484" height="280" viewBox="0 0 830 480" style="display:inline-block;">
-        <g stroke="${activePalette.connector}" stroke-width="2" fill="none"><path class="connector" d="M135,40 H480 V100"/><path class="connector" d="M135,120 H220"/><path class="connector" d="M135,200 H220"/><path class="connector" d="M220,120 V160 H280"/><path class="connector" d="M220,200 V160"/><path class="connector" d="M400,160 H480 V130"/><path class="connector" d="M480,100 V130"/><path class="connector" d="M480,115 H510"/><path class="connector" d="M630,115 H660 V210"/><path class="connector" d="M135,270 H220"/><path class="connector" d="M135,350 H220"/><path class="connector" d="M220,270 V310 H280"/><path class="connector" d="M220,350 V310"/><path class="connector" d="M400,310 H480 V340"/><path class="connector" d="M135,430 H480 V370"/><path class="connector" d="M480,340 V370"/><path class="connector" d="M480,355 H510"/><path class="connector" d="M630,355 H660 V250"/><path class="connector" d="M660,210 V250"/><path class="connector" d="M660,230 H700"/></g>
+        <g stroke="${activePalette.connector}" stroke-width="2" fill="none"><path class="connector" d="M135,40 H480 V100"/><path class="connector" d="M135,120 H220"/><path class="connector" d="M135,200 H220"/><path class="connector" d="M220,120 V160 H280"/><path class="connector" d="M220,200 V160"/><path class="connector" d="M400,160 H480 V100"/><path class="connector" d="M480,100 H510"/><path class="connector" d="M630,100 H660 V235"/><path class="connector" d="M135,270 H220"/><path class="connector" d="M135,350 H220"/><path class="connector" d="M220,270 V310 H280"/><path class="connector" d="M220,350 V310"/><path class="connector" d="M400,310 H480 V370"/><path class="connector" d="M135,430 H480 V370"/><path class="connector" d="M480,370 H510"/><path class="connector" d="M630,370 H660 V235"/><path class="connector" d="M660,235 H700"/></g>
         <text x="6" y="40" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="#64748b">1</text>
         <text x="16" y="9" text-anchor="start" dominant-baseline="central" font-size="13" fill="#94a3b8">ทีมวาง</text>
         ${svgSlot('r1-1', 16, 18, 114, 44)}
@@ -1473,12 +1474,12 @@ function renderCurrentSchedulePage() {
         ${svgSlot('m1', 280, 138, 120, 44)}
         ${svgPillLabel(184, 310, 'คู่ที่ 2', 54)}
         ${svgSlot('m2', 280, 288, 120, 44)}
-        ${svgPillLabel(444, 115, 'คู่ที่ 3', 54)}
-        ${svgSlot('sf-1', 510, 93, 120, 44)}
-        ${svgPillLabel(444, 355, 'คู่ที่ 4', 54)}
-        ${svgSlot('sf-2', 510, 333, 120, 44)}
-        ${svgPillLabel(598, 230, 'รอบชิงชนะเลิศ', 102)}
-        ${svgSlot('final', 701, 205, 120, 44)}
+        ${svgPillLabel(444, 100, 'คู่ที่ 3', 54)}
+        ${svgSlot('sf-1', 510, 78, 120, 44)}
+        ${svgPillLabel(444, 370, 'คู่ที่ 4', 54)}
+        ${svgSlot('sf-2', 510, 348, 120, 44)}
+        ${svgPillLabel(598, 235, 'รอบชิงชนะเลิศ', 102)}
+        ${svgSlot('final', 701, 213, 120, 44)}
       </svg>
     </div>
     <table class="schedule-table"><thead><tr><th style="width:6%;">คู่ที่</th><th style="width:13%;">ทีม</th><th style="width:5%;">VS</th><th style="width:13%;">ทีม</th><th style="width:11%;">รอบ</th><th style="width:15%;">วัน/เดือน/ปี</th><th style="width:16%;">สนาม</th><th style="width:21%;">หมายเหตุ</th></tr></thead><tbody>${tableRows}</tbody></table>
@@ -2990,7 +2991,9 @@ fetchSettingsOnly();
     let sh = ''; for (let i = 0; i < N; i++) { const u = i / N, u2 = (i + 1) / N, dark = Math.cos(u * Math.PI * 2.4) > 0; sh += '<path d="M' + (x + dir * w * u).toFixed(1) + ',' + (top + 1 + yy(u)).toFixed(1) + ' L' + (x + dir * w * u2).toFixed(1) + ',' + (top + 1 + yy(u2)).toFixed(1) + ' L' + (x + dir * w * u2).toFixed(1) + ',' + (top + 1 + h + yy(u2)).toFixed(1) + ' L' + (x + dir * w * u).toFixed(1) + ',' + (top + 1 + h + yy(u)).toFixed(1) + 'Z" fill="' + (dark ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.22)') + '"/>'; }
     return '<line x1="' + x + '" y1="' + PBASE + '" x2="' + x + '" y2="' + (top - 2) + '" stroke="#5b4a3a" stroke-width="1.6" stroke-linecap="round"/><circle cx="' + x + '" cy="' + (top - 3) + '" r="1.5" fill="#a16207"/><path d="' + d + '" fill="' + fill + '"/>' + sh + '<path d="' + d + '" fill="none" stroke="rgba(40,30,20,.6)" stroke-width=".8" stroke-linejoin="round"/>';
   }
-  const shown = k => (k < st.revealed ? st.secret[k] : null);
+  const REV = [5, 0, 4, 1, 3, 2]; // ลำดับเปิดผล: อัฒจันทร์ 6 > 1 > 5 > 2 > 4 > 3
+  const isShown = k => REV.indexOf(k) < st.revealed;
+  const shown = k => (isShown(k) ? st.secret[k] : null);
   function polesSVGInner() {
     const col = k => { const t = tOf(shown(k)); return t ? t.c : NEUTRAL; }, gr = 'url(#pdgrg)', fills = [col(0), col(1), col(2), gr, gr, col(3), col(4), col(5)];
     return '<defs><linearGradient id="pdgrg" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#16a34a"/><stop offset=".5" stop-color="#dc2626"/></linearGradient></defs>' + PX.map((x, i) => flagSvg(x, i < 4 ? -1 : 1, fills[i])).join('');
@@ -3025,7 +3028,7 @@ fetchSettingsOnly();
   }
   function renderTokens() {
     Object.keys(toks).forEach(id => { toks[id].remove(); delete toks[id]; });
-    for (let i = 0; i < st.picked; i++) { const slot = st.secret.indexOf(st.turn[i]); if (slot >= st.revealed || slot < 0) makeTok(i, false); }
+    for (let i = 0; i < st.picked; i++) { const slot = st.secret.indexOf(st.turn[i]); if (slot < 0 || !isShown(slot)) makeTok(i, false); }
   }
   function statusText() {
     if (manual) return 'โหมดสลับแมนนวล: คลิกอัฒจันทร์หรือขบวนของคณะสี 2 ที่ เพื่อสลับตำแหน่ง';
@@ -3054,7 +3057,7 @@ fetchSettingsOnly();
     const mb = $('pd-manual'); if (mb) { mb.textContent = manual ? '✔ เสร็จสิ้นการสลับ' : '✋ สลับตำแหน่งแมนนวล'; mb.style.background = manual ? '#16a34a' : '#0ea5e9'; mb.disabled = busy || (!manual && st.revealed < 2); mb.style.opacity = mb.disabled ? '.5' : ''; }
     stage.classList.toggle('pd-man', manual); markSel();
     fit();
-    if (popFrom >= 0) for (let k = popFrom; k < st.revealed; k++) renderStage(k);
+    if (popFrom >= 0) for (let q = popFrom; q < st.revealed; q++) renderStage(REV[q]);
   }
 
   function markSel() {
@@ -3067,7 +3070,7 @@ fetchSettingsOnly();
     manual = !manual; selK = -1; markSel(); syncView(-1);
   }
   function manualClick(k) {
-    if (!manual || !isAdmin() || busy || k >= st.revealed) return;
+    if (!manual || !isAdmin() || busy || !isShown(k)) return;
     if (selK < 0) { selK = k; markSel(); $('pd-status').textContent = 'เลือกอัฒจันทร์ที่ ' + (k + 1) + ' (' + tOf(st.secret[k]).n + ') แล้ว — คลิกอีกที่เพื่อสลับ'; return; }
     if (selK === k) { selK = -1; markSel(); $('pd-status').textContent = statusText(); return; }
     const a = selK; selK = -1; markSel();
@@ -3099,16 +3102,29 @@ fetchSettingsOnly();
   }
   function reveal() {
     if (!isAdmin() || busy || st.picked < 6 || st.revealed >= 6) return; busy = true; $('pd-reveal').disabled = true;
-    const go = k => {
-      if (k >= 6) { busy = false; syncView(-1); return; }
-      const id = st.secret[k], tk = toks[id];
-      $('pd-status').textContent = 'อัฒจันทร์ที่ ' + (k + 1) + ' และขบวนที่ ' + (k + 1) + ' ...';
-      if (tk) { tk.classList.remove('bob'); tk.style.animation = 'none'; tk.style.left = (slots[STAND_SLOT[k]].x + SW / 2 - 60) + 'px'; tk.style.top = (BASE - SH + 30) + 'px'; tk.style.transform = 'scale(.35)'; }
-      setTimeout(() => { if (tk) tk.style.opacity = 0; st.revealed = k + 1; save(); renderStage(k); }, 1250);
-      setTimeout(() => { if (tk) { tk.remove(); delete toks[id]; } }, 1900);
-      setTimeout(() => go(k + 1), 3300);
+    const bd = document.createElement('div'); bd.style.cssText = 'position:absolute;left:0;top:0;width:1600px;height:590px;background:rgba(15,23,42,.6);opacity:0;transition:opacity .6s;z-index:20;pointer-events:none'; stage.appendChild(bd);
+    const cap = document.createElement('div'); cap.style.cssText = 'position:absolute;left:0;top:34px;width:1600px;text-align:center;color:#fff;font-weight:700;font-size:44px;text-shadow:0 3px 10px rgba(0,0,0,.6);z-index:40;opacity:0;transition:opacity .5s;pointer-events:none'; stage.appendChild(cap);
+    const go = step => {
+      if (step >= 6) { bd.remove(); cap.remove(); busy = false; syncView(-1); return; }
+      const k = REV[step], id = st.secret[k], tk = toks[id], el = standEls[k], sl = slots[STAND_SLOT[k]], team = tOf(id);
+      $('pd-status').textContent = 'กำลังเปิดผลอัฒจันทร์ที่ ' + (k + 1) + ' ...';
+      const S = 5.6, dx = 800 - (sl.x + SW / 2), dy = 305 - (BASE - SH / 2);
+      cap.textContent = 'อัฒจันทร์ที่ ' + (k + 1); cap.style.opacity = 1; bd.style.opacity = 1;
+      el.style.zIndex = 30; el.style.transition = 'transform 1.2s cubic-bezier(.45,0,.2,1)'; el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + S + ')';
+      setTimeout(() => {            // 1.8 วินาที: เฉลยสี
+        if (tk) tk.style.opacity = 0; st.revealed = step + 1; save(); renderStage(-1);
+        cap.textContent = 'อัฒจันทร์ที่ ' + (k + 1) + ' : คณะสี' + team.n;
+        const fl = document.createElement('div'); fl.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.95;animation:pdflash .8s ease-out forwards;pointer-events:none'; el.appendChild(fl); setTimeout(() => fl.remove(), 900);
+      }, 1800);
+      setTimeout(() => { el.style.transform = ''; bd.style.opacity = 0; cap.style.opacity = 0; }, 3800);   // ลอยกลับ
+      setTimeout(() => {
+        el.style.zIndex = ''; el.style.transition = '';
+        if (tk) { tk.remove(); delete toks[id]; }
+        const ui = UNITS.findIndex(u => u.t === k + 1); if (ui >= 0) { unitEls[ui].classList.remove('pop'); void unitEls[ui].offsetWidth; unitEls[ui].classList.add('pop'); }
+        go(step + 1);
+      }, 5000);                      // รวม 5 วินาทีต่อ 1 คณะสี
     };
-    setTimeout(() => go(st.revealed), 400);
+    setTimeout(() => go(st.revealed), 300);
   }
   function resetAll() {
     if (!isAdmin() || busy) return;
