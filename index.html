@@ -535,6 +535,7 @@ function applyAllFromData(data, fromCache) {
   if (!fromCache) applySettingsFromSheet(data[SETTINGS_SHEET_KEY]);
   if (!fromCache && currentMode === 'admin' && dataYear !== eventYear) { setDataYear(eventYear); return; } // แอดมินใช้ปีเดียวกับปีประจำการแข่งขันเสมอ
   if (window.hallApplyFromSheet) hallApplyFromSheet(data['__hall__||']);
+  if (!fromCache) syncThemeToYear(dataYear || eventYear, currentMode === 'admin' && !!dataYear);
   const years = groupByYear(data), cur = dataYear ? (years[dataYear] || {}) : {};
   sheetYears = Object.keys(years).filter(y => Object.keys(years[y]).some(b => Object.keys(years[y][b] || {}).length)).sort();
   if (typeof applyFinalsFromSheet === 'function') applyFinalsFromSheet(cur[FINALS_SHEET_KEY]);
@@ -573,6 +574,7 @@ function setDataYear(y) {
   applyAllFromData(lastSheetData || {}, true);
   const key = getComboKey();
   if (key) loadDraw(key); else clearBracketUI();
+  if (dataYear) syncThemeToYear(dataYear, currentMode === 'admin');
   applyEventYear(); updateDocumentTitle(); renderYearSelect();
   ['finals-page', 'master-page'].forEach(id => { const el = document.getElementById(id); if (el && el.style.display !== 'none') { if (id === 'finals-page') renderFinals(); else renderMaster(); } });
   if (currentMode === 'viewer') loadDrawsFromSheet();
@@ -696,13 +698,24 @@ function applyEventYear() {
     if (sp && sp.style.display !== 'none') renderCurrentSchedulePage();
   }
 }
+// ธีม/ชื่อเกมส์ผูกกับปี: ปีใดที่แชมป์ปีก่อนหน้าอยู่ในทำเนียบ -> "หลังเขียว - {คณะ}เกมส์ ครั้งที่ n" ปีที่ไม่มีข้อมูล -> "หลังเขียวเกมส์" ธรรมดา
+function syncThemeToYear(year, persist) {
+  const h = window.hallThemeFor ? hallThemeFor(parseInt(year, 10)) : null;
+  const host = h ? h.t : '', ed = h ? String(h.ed) : '1';
+  if (host === themeHost && ed === eventEdition) return false;
+  themeHost = host; eventEdition = ed;
+  try { localStorage.setItem('sportsDrawEdition', eventEdition); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
+  applyTheme();
+  if (persist) saveSettingsToSheet(); else persistSettingsLocal();
+  return true;
+}
 function adminChangeYear(val) {
   eventYear = val;
   try { localStorage.setItem('sportsDrawEventYear', eventYear); } catch (e) {}
   setDataYear(val);
   applyEventYear();
   updateDocumentTitle();
-  if (!(window.hallAutoTheme && hallAutoTheme())) saveSettingsToSheet();
+  saveSettingsToSheet();
 }
 function handleYearEdit(el) {
   const val = el.textContent.trim();
@@ -2773,7 +2786,7 @@ function finalsResultsSpec() {
   const st = finalsState(), rows = []; let n = 0;
   st.events.filter(e => e.kind === 'ath').forEach(ev => {
     const r = st.results[ev.id] || {};
-    rows.push([{ t: String(++n).padStart(3, '0') }, { t: ev.name, a: 'left' }, { t: ev.gender }, { t: ev.level }, finalsTeamCell(r.g), finalsTeamCell(r.s), finalsTeamCell(r.b)]);
+    rows.push([{ t: String(++n).padStart(3, '0') }, { t: ev.name + (finalsNoScore(ev) ? ' (ไฮไลท์ ไม่นับคะแนน)' : ''), a: 'left' }, { t: ev.gender }, { t: ev.level }, finalsTeamCell(r.g), finalsTeamCell(r.s), finalsTeamCell(r.b)]);
   });
   return {
     header: headerLinesFor('ผลการแข่งขันกรีฑาคณะสี'), extra: [],
@@ -2794,9 +2807,11 @@ function finalsSportTally() {
   })));
   return t;
 }
+// รายการของคณะครูเป็นไฮไลท์สนุกๆ ไม่นับคะแนนกรีฑารวม
+const finalsNoScore = e => /ครู/.test((e.level || '') + ' ' + (e.name || ''));
 function finalsAthTally() {
   const st = finalsState(), t = finalsEmptyTally();
-  st.events.filter(e => e.kind === 'ath').forEach(ev => {
+  st.events.filter(e => e.kind === 'ath' && !finalsNoScore(e)).forEach(ev => {
     const r = st.results[ev.id] || {};
     if (teamData[r.g]) t[r.g].g++;
     if (teamData[r.s]) t[r.s].s++;
@@ -3021,7 +3036,7 @@ function finalsAdminHTML() {
       const r = st.results[e.id] || {};
       const dup = r.g && (r.g === r.s || r.g === r.b) || r.s && r.s === r.b;
       const sel = p => '<select ' + inp + ' onchange="finalsSetResult(\'' + e.id + '\',\'' + p + '\',this.value)">' + finalsTeamOptions(r[p]) + '</select>';
-      return '<tr><td>' + String(i + 1).padStart(3, '0') + '</td><td style="text-align:left;">' + escapeXML(e.name) + ' ' + e.gender + ' ' + e.level + '</td><td>' + sel('g') + '</td><td>' + sel('s') + '</td><td>' + sel('b') + '</td><td style="color:#dc2626;">' + (dup ? '⚠ คณะซ้ำ' : '') + '</td></tr>';
+      return '<tr><td>' + String(i + 1).padStart(3, '0') + '</td><td style="text-align:left;">' + escapeXML(e.name) + ' ' + e.gender + ' ' + e.level + (finalsNoScore(e) ? ' <span style="color:#b45309;font-size:12px;">(ไฮไลท์ ไม่นับคะแนน)</span>' : '') + '</td><td>' + sel('g') + '</td><td>' + sel('s') + '</td><td>' + sel('b') + '</td><td style="color:#dc2626;">' + (dup ? '⚠ คณะซ้ำ' : '') + '</td></tr>';
     }).join('');
     return '<div class="text-sm text-slate-600 mb-2">กรอกผลกรีฑาแต่ละรายการ (ทอง/เงิน/ทองแดง) • แก้รายการกรีฑาได้ที่แท็บ "วันที่ 2"</div><div style="overflow-x:auto;max-height:380px;overflow-y:auto;"><table class="text-sm" style="border-collapse:collapse;"><thead><tr><th>#</th><th>รายการ</th><th>🥇 ทอง</th><th>🥈 เงิน</th><th>🥉 ทองแดง</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
@@ -3031,7 +3046,7 @@ function finalsAdminHTML() {
     + '<div class="mb-1">' + '<b class="text-sm">กรีฑา:</b> ' + num('🥇 ทอง', 'ag') + num('🥈 เงิน', 'as') + num('🥉 ทองแดง', 'ab') + '</div>'
     + '<div class="mb-2">' + '<b class="text-sm">น้ำหนักรวม:</b> ' + num('กีฬา', 'wS') + '% ' + num('กรีฑา', 'wA') + '%</div>'
     + '<button onclick="finalsResetPts()" class="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-sm">↺ ค่าแนะนำ (กีฬา 5/3 • กรีฑา 5/3/1 • รวม 70:30)</button>'
-    + '<p class="text-xs text-slate-500 mt-2">คะแนนรวม = น้ำหนักกีฬา × (คะแนนกีฬาของคณะ ÷ คะแนนกีฬารวมทุกคณะ) + น้ำหนักกรีฑา × (คะแนนกรีฑาของคณะ ÷ คะแนนกรีฑารวมทุกคณะ) → แบ่ง 100 คะแนนให้ 6 คณะ ไม่ขึ้นกับจำนวนรายการ • เสมอกันตัดสินด้วยจำนวนเหรียญทอง แล้วเหรียญเงิน</p>';
+    + '<p class="text-xs text-slate-500 mt-2">คะแนนรวม = น้ำหนักกีฬา × (คะแนนกีฬาของคณะ ÷ คะแนนกีฬารวมทุกคณะ) + น้ำหนักกรีฑา × (คะแนนกรีฑาของคณะ ÷ คะแนนกรีฑารวมทุกคณะ) → แบ่ง 100 คะแนนให้ 6 คณะ ไม่ขึ้นกับจำนวนรายการ • เสมอกันตัดสินด้วยจำนวนเหรียญทอง แล้วเหรียญเงิน • รายการกรีฑาของคณะครู (ชื่อหรือระดับมีคำว่า “ครู”) เป็นไฮไลท์ ไม่นับในคะแนนกรีฑา</p>';
 }
 function renderFinals() {
   const isAdmin = currentMode === 'admin';
@@ -3427,17 +3442,12 @@ fetchSettingsOnly();
     if (!slots || !Object.keys(slots).length) return false;
     const raw = Object.keys(slots).filter(k => /^c\d+$/.test(k)).sort().map(k => slots[k]).join('');
     if (!raw || raw === lastRaw) return false;
-    try { const o = finalsDecode(slots); if (!o || !Array.isArray(o.recs)) return false; lastRaw = raw; recs = o.recs.filter(r => r && teamData[r.t] && +r.y > 2000); persist(); if (open) render(); return true; } catch (e) { return false; }
+    try { const o = finalsDecode(slots); if (!o || !Array.isArray(o.recs)) return false; lastRaw = raw; recs = o.recs.filter(r => r && teamData[r.t] && +r.y > 2000); persist(); if (open) render(); if (!isAdmin() && dataYear) syncThemeToYear(dataYear, false); return true; } catch (e) { return false; }
   }
   function calc() { const c = {}; return recs.slice().sort((a, b) => a.y - b.y).map(r => { c[r.t] = (c[r.t] || 0) + 1; return Object.assign({}, r, { ed: c[r.t] }); }); }
   const hostFor = year => { const r = calc().find(x => x.y === year - 1); return r ? { t: r.t, ed: r.ed, y: r.y } : null; };
-  function autoTheme() {
-    if (!isAdmin()) return false; const h = hostFor(parseInt(eventYear, 10)); if (!h) return false;
-    if (themeHost === h.t && eventEdition === String(h.ed) && !customTitle) return false;
-    themeHost = h.t; customTitle = ''; eventEdition = String(h.ed);
-    try { localStorage.setItem('sportsDrawEdition', eventEdition); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
-    applyTheme(); saveSettingsToSheet(); return true;
-  }
+  const themeFor = year => { const r = calc().find(x => x.y === year - 1); return r ? { t: r.t, ed: r.ed } : null; };
+  function autoTheme() { if (!isAdmin()) return false; return syncThemeToYear(parseInt(eventYear, 10), true); }
   function upsert(rec, oldY) {
     recs = recs.filter(r => r.y !== rec.y && r.y !== oldY); recs.push(rec); recs.sort((a, b) => a.y - b.y); save(); autoTheme();
   }
@@ -3459,7 +3469,7 @@ fetchSettingsOnly();
     const last = L[L.length - 1];
     let html = '<h2 class="hl-sec">🔥 เจ้าภาพครั้งถัดไป</h2>';
     if (!last) html += '<div class="hl-empty">ยังไม่มีข้อมูลในทำเนียบ' + (isAdmin() ? ' กด “+ เพิ่มแชมป์” เพื่อเริ่มบันทึก' : '') + '</div>';
-    else { const t = tOf(last.t); html += '<div class="hl-next" style="--c:' + t.c + '"><div class="big">🔥</div><div><div class="l1">ปี ' + (last.y + 1) + ' เจ้าภาพคือคณะสี' + esc(t.n) + ' (แชมป์ปี ' + last.y + ')</div><div class="l2">หลังเขียว - ' + esc(t.n) + 'เกมส์ ครั้งที่ ' + last.ed + '</div><div class="l3">เมื่อตั้งปีเป็น ' + (last.y + 1) + ' ชื่อและสีธีมนี้จะใช้ทั้งเว็บอัตโนมัติ</div></div></div>'; }
+    else { const t = tOf(last.t); html += '<div class="hl-next" style="--c:' + t.c + '"><div class="big">🔥</div><div><div class="l1">ปี ' + (last.y + 1) + ' เจ้าภาพคือคณะสี' + esc(t.n) + ' (แชมป์ปี ' + last.y + ')</div><div class="l2">หลังเขียว - ' + esc(t.n) + 'เกมส์ ครั้งที่ ' + last.ed + '</div>' + (isAdmin() ? '<div class="l3">เมื่อตั้งปีเป็น ' + (last.y + 1) + ' ชื่อและสีธีมนี้จะใช้ทั้งเว็บอัตโนมัติ</div>' : '') + '</div></div>'; }
     // สถิติเสริม
     const best = L.filter(r => typeof r.tot === 'number').sort((a, b) => b.tot - a.tot)[0];
     let streak = 0, streakT = '', cur = 0, curT = '', prevY = null;
@@ -3503,7 +3513,7 @@ fetchSettingsOnly();
   }
   function del(y) {
     if (!confirm('ลบแชมป์ปี ' + y + ' ออกจากทำเนียบ? (เลข “ครั้งที่” ของคณะสีในปีถัดๆ ไปจะนับใหม่)')) return;
-    recs = recs.filter(r => r.y !== y); save(); render();
+    recs = recs.filter(r => r.y !== y); save(); autoTheme(); render();
   }
   function openPage() {
     ['bracket-page', 'schedule-page', 'master-page', 'finals-page', 'parade-page'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
@@ -3550,7 +3560,7 @@ fetchSettingsOnly();
   }
 
   window.hallOpen = openPage; window.hallBack = back; window.hallToggleForm = toggleForm; window.hallFormSave = formSave; window.hallEdit = edit; window.hallDelete = del; window.hallExport = exportFile;
-  window.hallApplyFromSheet = applyFromSheet; window.hallAutoTheme = autoTheme; window.hallSaveChampion = saveChampion; window.hallPush = push; window.hallHasData = () => recs.length > 0; window.fxConfetti = fxConfetti;
+  window.hallApplyFromSheet = applyFromSheet; window.hallAutoTheme = autoTheme; window.hallThemeFor = themeFor; window.hallSaveChampion = saveChampion; window.hallPush = push; window.hallHasData = () => recs.length > 0; window.fxConfetti = fxConfetti;
 })();
 </script>
 <script>
