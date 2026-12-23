@@ -3165,6 +3165,18 @@ fetchSettingsOnly();
     return '<defs><linearGradient id="pdgrg" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#16a34a"/><stop offset=".5" stop-color="#dc2626"/></linearGradient></defs>' + PX.map((x, i) => flagSvg(x, i < 4 ? -1 : 1, fills[i])).join('');
   }
   function hostText() { return (themeHost && teamData[themeHost]) ? teamData[themeHost].name + 'เกมส์' : 'หลังเขียวเกมส์'; }
+  // นักกีฬาเชียร์ + ผู้ชมบนอัฒจันทร์: โผล่พร้อมตอนเฉลยสีของอัฒจันทร์นั้น
+  function syncCrowd(s, t, k) {
+    let cw = s.querySelector('.pd-crowd');
+    if (!t) { if (cw) cw.remove(); return; }
+    if (cw && cw.dataset.c === t.c) return;
+    if (cw) cw.remove();
+    if (!window.crowdSVG) return;
+    cw = document.createElement('div'); cw.className = 'pd-crowd'; cw.dataset.c = t.c; cw.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:4';
+    cw.innerHTML = '<div style="position:absolute;inset:0">' + spectatorsSVG(t.c, k) + '</div><div style="position:absolute;left:45px;width:104px;bottom:-17px;z-index:2">' + crowdSVG(t.c, t.n) + '</div>';
+    s.appendChild(cw);
+  }
+  function svgImg(str, w, h) { return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str.replace('<svg ', '<svg width="' + w + '" height="' + h + '" '))); }
   function renderStage(pop) {
     if (!standReady) return;
     torchTxt.textContent = hostText();
@@ -3173,6 +3185,7 @@ fetchSettingsOnly();
       const t = tOf(shown(k)), s = standEls[k];
       const old = s.querySelector('canvas'); if (old) old.remove();
       const cv = document.createElement('canvas'), src = recolor(t ? t.c : NEUTRAL); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); s.insertBefore(cv, s.firstChild);
+      syncCrowd(s, t, k);
       beamEls[k].textContent = t ? t.n : '?'; beamEls[k].style.color = t ? readable(t.c) : '#475569';
       if (pop === k) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
     }
@@ -3334,13 +3347,19 @@ fetchSettingsOnly();
     slots.forEach(sl => { c.save(); c.translate(sl.x - 18 + (sl.w + 36) / 2, BASE - 20 + 23 * 1.0 + 0); c.scale((sl.w + 36) / 2, 23); const g = c.createRadialGradient(0, -0.1, 0, 0, -0.1, 1); g.addColorStop(0, 'rgba(120,150,80,.75)'); g.addColorStop(.62, 'rgba(150,170,100,.45)'); g.addColorStop(1, 'rgba(200,200,150,0)'); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); });
     // อัฒจันทร์
     c.textAlign = 'center';
-    STAND_SLOT.forEach((si, k) => {
+    for (const [k, si] of STAND_SLOT.entries()) {
       const x = slots[si].x, t = tOf(shown(k));
       c.globalCompositeOperation = 'multiply'; c.drawImage(recolor(t ? t.c : NEUTRAL), x, BASE - SH, SW, SH); c.globalCompositeOperation = 'source-over';
       const sc = SW / META.size[0], B = META.beam, bh = (B[3] - B[1]) * sc;
       c.font = '700 ' + (bh * 1.05) + 'px Kanit, sans-serif'; c.fillStyle = t ? readable(t.c) : '#475569'; c.fillText(t ? t.n : '?', x + (B[0] + B[2]) / 2 * sc, BASE - SH + (B[1] + B[3]) / 2 * sc);
       c.font = '700 30px Kanit, sans-serif'; c.fillStyle = '#1f2937'; c.fillText(String(k + 1), x + SW / 2, BASE - SH - 44 + 21);
-    });
+      if (t && window.crowdSVG) {
+        try {
+          const si2 = await svgImg(spectatorsSVG(t.c, 'x' + k), SW, SH); c.drawImage(si2, x, BASE - SH, SW, SH);
+          const ch = 104 * 226 / 360, ci = await svgImg(crowdSVG(t.c, t.n), 104, ch); c.drawImage(ci, x + 45, BASE + 17 - ch, 104, ch);
+        } catch (e) { /* ข้ามนักกีฬาเชียร์ */ }
+      }
+    }
     // ฐานคบเพลิง
     const timg = await loadImg(IMG.torch); c.globalCompositeOperation = 'multiply'; c.drawImage(timg, tx, BASE - TH, TW, TH); c.globalCompositeOperation = 'source-over';
     c.font = '700 13px Kanit, sans-serif'; c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 2; c.shadowOffsetY = 1; c.fillText(hostText(), tx + (196 + 443) / 2 / 640 * TW, BASE - TH + (46 + 137) / 2 / 640 * TW); c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
@@ -3533,5 +3552,84 @@ fetchSettingsOnly();
   window.hallOpen = openPage; window.hallBack = back; window.hallToggleForm = toggleForm; window.hallFormSave = formSave; window.hallEdit = edit; window.hallDelete = del; window.hallExport = exportFile;
   window.hallApplyFromSheet = applyFromSheet; window.hallAutoTheme = autoTheme; window.hallSaveChampion = saveChampion; window.hallPush = push; window.hallHasData = () => recs.length > 0; window.fxConfetti = fxConfetti;
 })();
+</script>
+<script>
+/* กลุ่มนักกีฬาเชียร์ประจำอัฒจันทร์ (SVG ขยับได้) */
+(function (G) {
+const OUT = '#8b9bb0';
+const dk = (h, k) => { const n = parseInt(h.slice(1), 16); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * (1 - k)).toString(16).padStart(2, '0')).join(''); };
+const lum = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16) + .7152 * f((n >> 8) & 255) + .0722 * f(n & 255); };
+const onCol = h => (1.05 / (lum(h) + .05) >= 2.6 ? '#fff' : '#3b2a05');
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function limb(pts, w) { const d = 'M' + pts.map(p => p.join(' ')).join(' L'); return `<path d="${d}" fill="none" stroke="${OUT}" stroke-width="${w + 2}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; }
+const seg = (a, b, w, c) => `<path d="M${a.join(' ')} L${b.join(' ')}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const rot = (cx, cy, amp, dur, ph) => `<animateTransform attributeName="transform" type="rotate" values="0 ${cx} ${cy};${amp} ${cx} ${cy};0 ${cx} ${cy};${-amp * .5} ${cx} ${cy};0 ${cx} ${cy}" dur="${dur}s" begin="${-ph}s" repeatCount="indefinite"/>`;
+const mov = (dx, dy, dur, ph) => `<animateTransform attributeName="transform" type="translate" values="0 0;${dx} ${dy};0 0" dur="${dur}s" begin="${-ph}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".4 0 .6 1;.4 0 .6 1"/>`;
+const ball = {
+  foot: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#334155" stroke-width="1.2"/><path d="M${x} ${y - r * .5} l${r * .45} ${r * .32} l-${r * .17} ${r * .52} h-${r * .56} l-${r * .17} -${r * .52}z" fill="#1e293b"/><path d="M${x - r * .1} ${y - r} L${x} ${y - r * .5}M${x + r * .95} ${y - r * .2} L${x + r * .45} ${y - r * .18}M${x - r * .95} ${y - r * .2} L${x - r * .45} ${y - r * .18}" stroke="#1e293b" stroke-width="1"/>`,
+  volley: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#334155" stroke-width="1.2"/><path d="M${x - r * .95} ${y - r * .25} Q${x} ${y - r * 1.1} ${x + r * .95} ${y - r * .25} L${x + r * .8} ${y + r * .1} Q${x} ${y - r * .6} ${x - r * .8} ${y + r * .1}Z" fill="#facc15"/><path d="M${x - r * .7} ${y + r * .72} Q${x} ${y + r * .1} ${x + r * .7} ${y + r * .72} L${x + r * .35} ${y + r * .95} Q${x} ${y + r * .5} ${x - r * .35} ${y + r * .95}Z" fill="#2563eb"/>`,
+  basket: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ea6a12" stroke="#5a2408" stroke-width="1.2"/><path d="M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}M${x - r * .72} ${y - r * .72}Q${x - r * .1} ${y} ${x - r * .72} ${y + r * .72}M${x + r * .72} ${y - r * .72}Q${x + r * .1} ${y} ${x + r * .72} ${y + r * .72}" stroke="#5a2408" stroke-width="1" fill="none"/>`,
+  takraw: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#c98a2e" stroke="#6b3f0b" stroke-width="1.2"/><path d="M${x - r} ${y}H${x + r}M${x - r * .7} ${y - r * .7}L${x + r * .7} ${y + r * .7}M${x + r * .7} ${y - r * .7}L${x - r * .7} ${y + r * .7}M${x} ${y - r}V${y + r}M${x - r * .55} ${y - r * .85}Q${x} ${y - r * .2} ${x + r * .55} ${y - r * .85}M${x - r * .55} ${y + r * .85}Q${x} ${y + r * .2} ${x + r * .55} ${y + r * .85}" stroke="#6b3f0b" stroke-width=".9" fill="none"/>`,
+  boule: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#cfd6df" stroke="#475569" stroke-width="1.1"/><path d="M${x - r * .7} ${y - r * .15}Q${x} ${y - r * .55} ${x + r * .7} ${y - r * .15}M${x - r * .6} ${y + r * .35}Q${x} ${y + r * .05} ${x + r * .6} ${y + r * .35}" stroke="#64748b" stroke-width=".8" fill="none"/><circle cx="${x - r * .35}" cy="${y - r * .4}" r="${r * .2}" fill="#fff" opacity=".8"/>`
+};
+// A=แอนิเมชัน: aB/aF แขนหลัง/หน้า [องศา,วินาที,เฟส], lB/lF ขาหลัง/หน้า, bob [px,วินาที], pm [dx,dy,วินาที] ขยับของถือ
+const POSE = {
+  flag: { S: [0, -80], P: [0, -46], H: [0, -97], arms: [[[9, -70], [18, -72]], [[13, -88], [18, -92]]], legs: [[[-4, -23], [-7, 0]], [[4, -23], [7, 0]]], A: { bob: [1.2, 1.6, 0] } },
+  football: { S: [-4, -80], P: [-2, -46], H: [-5, -97], arms: [[[-16, -74], [-27, -67]], [[14, -70], [23, -77]]], legs: [[[-4, -24], [-6, 0]], [[10, -34], [28, -25]]], A: { lF: [-15, 1.1, 0], aB: [10, 1.1, .3], aF: [-8, 1.1, .3], pm: [5, -1, 1.1, 0] }, post: () => ball.foot(37, -20, 7.5) },
+  volley: { S: [0, -92], P: [0, -58], H: [0, -109], arms: [[[-10, -102], [-8, -118]], [[12, -110], [16, -128]]], legs: [[[-3, -40], [-14, -25]], [[6, -42], [-2, -26]]], A: { bob: [9, 1.3, 0], aF: [-14, 1.3, .2], aB: [8, 1.3, .2], pm: [0, -3, 1.3, 0] }, air: 1, post: () => ball.volley(20, -139, 8) },
+  basket: { S: [0, -90], P: [-2, -56], H: [2, -107], arms: [[[-12, -100], [-16, -116]], [[10, -106], [16, -124]]], legs: [[[-8, -40], [-18, -28]], [[6, -42], [-4, -28]]], A: { bob: [7, 1.5, 0], aF: [-8, 1.5, .1], aB: [10, 1.5, .1], pm: [0, -2, 1.5, 0] }, air: 1, pre: () => `<rect x="48.5" y="-114" width="2.4" height="114" fill="#94a3b8"/><rect x="44" y="-152" width="3.2" height="40" rx="1" fill="#fff" stroke="#b91c1c" stroke-width="1.6"/><rect x="43.4" y="-138" width="4.4" height="12" fill="none" stroke="#b91c1c" stroke-width="1.2"/><ellipse cx="33.5" cy="-122" rx="11" ry="2.6" fill="none" stroke="#dc2626" stroke-width="2"/><path d="M23 -121 L27.5 -108 M28 -120 L30 -107 M33.5 -119.5 V-106 M39 -120 L37 -107 M44 -121 L39.5 -108 M26 -112H41" stroke="#e2e8f0" stroke-width=".9" fill="none"/>`, post: () => ball.basket(16, -134, 8.5) },
+  takraw: { S: [-3, -80], P: [-2, -46], H: [-4, -97], arms: [[[-16, -80], [-29, -84]], [[10, -87], [20, -95]]], legs: [[[-3, -23], [-4, 0]], [[16, -50], [31, -66]]], A: { lF: [-12, 1.0, 0], aB: [8, 1.0, .2], aF: [-6, 1.0, .2], pm: [2, -9, 1.0, .1] }, post: () => ball.takraw(38, -74, 7.5) },
+  petanque: { S: [8, -72], P: [-2, -42], H: [14, -88], arms: [[[-4, -68], [-12, -59]], [[16, -58], [28, -44]]], legs: [[[14, -26], [18, 0]], [[-12, -22], [-25, 0]]], A: { aF: [-24, 1.8, 0], aB: [8, 1.8, 0], pm: [-5, -7, 1.8, 0] }, pre: () => `<ellipse cx="2" cy="1.5" rx="38" ry="6.5" fill="#d9c79c" stroke="#b39d6b" stroke-width="1"/>` + ball.boule(-32, -2, 4.6) + ball.boule(-22, 0, 4.6) + ball.boule(34, -1, 4.6) + `<circle cx="42" cy="1" r="2.2" fill="#ef4444" stroke="#7f1d1d" stroke-width=".6"/>`, post: () => ball.boule(31, -40, 5) },
+  rov: { S: [-1, -66], P: [2, -34], H: [1, -83], arms: [[[8, -52], [19, -57]], [[14, -48], [27, -56]]], legs: [[[19, -34], [21, -3]], [[15, -33], [15, -3]]], A: { bob: [1, 1.2, 0] }, seat: 1,
+    pre: () => `<g><path d="M-19 -96 Q-21 -100 -15 -100 H-5 Q0 -100 -2 -95 L0 -34 H-18Z" fill="#1d4ed8" stroke="#0f2a6b" stroke-width="1.2"/><path d="M-17 -92 Q-12 -96 -6 -92 L-7 -64 H-17Z" fill="#dc2626"/><rect x="-16" y="-110" width="12" height="10" rx="3" fill="#1e3a8a" stroke="#0f2a6b" stroke-width="1"/><rect x="-18" y="-72" width="4" height="22" rx="2" fill="#0f172a"/>
+      <rect x="-15" y="-34" width="32" height="6" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1"/><rect x="1" y="-28" width="3" height="19" fill="#64748b"/><path d="M2.5 -9 L-16 -3 M2.5 -9 L21 -3 M2.5 -9 L-7 1 M2.5 -9 L12 1" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/><circle cx="-16" cy="-2" r="2.1" fill="#0f172a"/><circle cx="21" cy="-2" r="2.1" fill="#0f172a"/><circle cx="-7" cy="1.5" r="2.1" fill="#0f172a"/><circle cx="12" cy="1.5" r="2.1" fill="#0f172a"/></g>`,
+    post: () => `<g><rect x="16" y="-64" width="26" height="12" rx="2.6" fill="#0f172a" stroke="#475569" stroke-width=".9"/><rect x="18" y="-62.5" width="22" height="9" rx="1.6" fill="#38bdf8"><animate attributeName="opacity" values=".7;1;.7" dur="1.2s" repeatCount="indefinite"/></rect><path d="M21 -58H28M31 -58H37" stroke="#e0f2fe" stroke-width="1.3"/><circle cx="29" cy="-58" r="11" fill="#7dd3fc" opacity=".18"><animate attributeName="opacity" values=".1;.3;.1" dur="1.2s" repeatCount="indefinite"/></circle></g>` }
+};
+function figure(name, shirt, team) {
+  const o = POSE[name], S = o.S, Pp = o.P, Hd = o.H, A = o.A || {};
+  const dx = Pp[0] - S[0], dy = Pp[1] - S[1], L = Math.hypot(dx, dy), d = [dx / L, dy / L], n = [-d[1], d[0]];
+  const q = (a, v, k) => [a[0] + v[0] * k, a[1] + v[1] * k];
+  const poly = (a, f, s) => `<polygon points="${a.map(p => p.join(',')).join(' ')}" fill="${f}" stroke="${s}" stroke-width="1" stroke-linejoin="round"/>`;
+  const torso = [q(S, n, 12), q(S, n, -12), q(Pp, n, -8.5), q(Pp, n, 8.5)];
+  const sh = [q(Pp, n, 9), q(Pp, n, -9), q(q(Pp, d, 12), n, -9.5), q(q(Pp, d, 12), n, 9.5)];
+  const wrap = (inner, a, cx, cy) => a ? `<g>${inner}${rot(cx, cy, a[0], a[1], a[2])}</g>` : `<g>${inner}</g>`;
+  const arm = (i, a) => wrap(limb([S, o.arms[i][0], o.arms[i][1]], 6.2) + seg(S, lerp(S, o.arms[i][0], .45), 9.5, shirt), a, S[0], S[1]);
+  const leg = (i, a) => wrap(limb([Pp, o.legs[i][0], o.legs[i][1]], 7.4) + seg(Pp, lerp(Pp, o.legs[i][0], .55), 11, '#111827'), a, Pp[0], Pp[1]);
+  const pm = A.pm ? mov(A.pm[0], A.pm[1], A.pm[2], A.pm[3]) : '';
+  const eyeX = Hd[0];
+  let body = (o.pre ? o.pre(shirt) : '');
+  const flagG = '';
+  let f = arm(0, A.aB) + leg(0, A.lB) + leg(1, A.lF) + poly(sh, '#111827', '#000') + limb([S, Hd], 5) + poly(torso, shirt, dk(shirt, .35))
+    + `<circle cx="${Hd[0]}" cy="${Hd[1]}" r="10.5" fill="#fff" stroke="${OUT}" stroke-width="1.3"/><circle cx="${eyeX + 3.4}" cy="${Hd[1] - .5}" r="1.2" fill="#475569"/><circle cx="${eyeX + 7.2}" cy="${Hd[1] - .5}" r="1.2" fill="#475569"/><path d="M${eyeX + 3.6} ${Hd[1] + 3.4}Q${eyeX + 5.4} ${Hd[1] + 5.2} ${eyeX + 7.4} ${Hd[1] + 3.4}" stroke="#475569" stroke-width="1" fill="none" stroke-linecap="round"/>`
+    + arm(1, A.aF);
+  if (name === 'flag') {
+    const fw = 60, tc = onCol(shirt), len = team.length, tl = Math.min(46, len * 7.6);
+    body += `<path d="M18 0V-138" stroke="#a16207" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="-140" r="3.2" fill="#fbbf24" stroke="#a16207" stroke-width=".8"/>`
+      + `<g transform="translate(19,-134)"><g><animateTransform attributeName="transform" type="skewY" values="-3;3;-3" dur="1.5s" repeatCount="indefinite"/><g transform="translate(-19,134)"><path d="M19 -134 C33 -140 47 -128 ${19 + fw} -134 L${19 + fw} -100 C47 -94 33 -106 19 -100 Z" fill="${shirt}" stroke="${dk(shirt, .38)}" stroke-width="1.4" stroke-linejoin="round"/><text x="${19 + fw / 2}" y="-112" text-anchor="middle" font-family="Kanit,Tahoma,sans-serif" font-weight="600" font-size="12" fill="${tc}" textLength="${tl}" lengthAdjust="spacingAndGlyphs">${team}</text></g></g></g>`;
+  }
+  const grp = `<g>${body}${f}${o.post ? `<g>${o.post()}${pm}</g>` : ''}</g>`;
+  const bob = A.bob ? `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 ${-A.bob[0]};0 0" dur="${A.bob[1]}s" begin="${-A.bob[2]}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".4 0 .6 1;.4 0 .6 1"/>${grp}</g>` : grp;
+  return `<ellipse cx="0" cy="1" rx="${o.air ? 12 : 16}" ry="${o.air ? 3 : 4}" fill="rgba(15,23,42,.18)"/>${o.pre && name === 'flag' ? '' : ''}${bob}`;
+}
+const PLACE = [['volley', 90, 164, .92], ['flag', 190, 168, 1.05], ['basket', 272, 166, .92], ['football', 44, 238, 1], ['takraw', 128, 238, 1], ['petanque', 212, 238, 1], ['rov', 312, 238, 1]];
+G.crowdSVG = function (color, team, cls) {
+  return `<svg ${cls ? 'class="' + cls + '"' : ''} viewBox="0 22 360 226" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">` + PLACE.map(p => `<g transform="translate(${p[1]},${p[2]}) scale(${p[3]})">${figure(p[0], color, team)}</g>`).join('') + '</svg>';
+};
+// ผู้ชมเชียร์บนอัฒจันทร์ (วางซ้อนบนภาพอัฒจันทร์ ขนาด 195x88)
+G.spectatorsSVG = function (color, uid) {
+  const L = [[37, 49, 0, 0], [63, 49, 1, 1], [115, 49, 2, 3], [141, 49, 0, 4],
+    [45, 59, 2, 5], [70, 59, 0, 6], [124, 59, 1, 7], [150, 59, 0, 8], [36, 69, 0, 9], [57, 69, 1, 10], [133, 69, 0, 11], [152, 69, 2, 12]];
+  const sk = '#fff', ol = OUT;
+  const one = (x, y, kind, i) => {
+    const d = 1.1 + (i % 4) * .17, ph = (i * .37) % 1.3;
+    const arm = (sx, up) => `<g><path d="M${x + sx * 2.8} ${y + 4.2} L${x + sx * 5.6} ${y + (up ? -1.6 : 3.4)}" stroke="${ol}" stroke-width="2.7" stroke-linecap="round"/><path d="M${x + sx * 2.8} ${y + 4.2} L${x + sx * 5.6} ${y + (up ? -1.6 : 3.4)}" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><path d="M${x + sx * 2.8} ${y + 4.2} L${x + sx * 4} ${y + (up ? 1.4 : 3.8)}" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>${up ? `<animateTransform attributeName="transform" type="rotate" values="0 ${x + sx * 2.8} ${y + 4.2};${-sx * 22} ${x + sx * 2.8} ${y + 4.2};0 ${x + sx * 2.8} ${y + 4.2}" dur="${d}s" begin="${-ph}s" repeatCount="indefinite"/>` : ''}</g>`;
+    let g = arm(-1, kind !== 1) + arm(1, true);
+    if (kind === 1) g += `<g><path d="M${x + 5.6} ${y - 1.6} V${y - 9}" stroke="#a16207" stroke-width=".7"/><rect x="${x + 5.8}" y="${y - 9}" width="6" height="3.8" fill="${color}" stroke="${dk(color, .4)}" stroke-width=".5"/><animateTransform attributeName="transform" type="rotate" values="0 ${x + 5.6} ${y + 4};-18 ${x + 5.6} ${y + 4};0 ${x + 5.6} ${y + 4}" dur="${d}s" begin="${-ph}s" repeatCount="indefinite"/></g>`;
+    if (kind === 2) g += `<circle cx="${x - 5.6}" cy="${y - 2.4}" r="2.2" fill="#fff" stroke="${color}" stroke-width="1"/><circle cx="${x + 5.6}" cy="${y - 2.4}" r="2.2" fill="#fff" stroke="${color}" stroke-width="1"/>`;
+    return `<g transform="translate(${x} ${y}) scale(.85) translate(${-x} ${-y})"><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.2;0 0" dur="${d}s" begin="${-ph}s" repeatCount="indefinite"/>${g}<path d="M${x - 4} ${y + 11} Q${x - 4.4} ${y + 3.6} ${x} ${y + 3.4} Q${x + 4.4} ${y + 3.6} ${x + 4} ${y + 11}Z" fill="${color}" stroke="${dk(color, .4)}" stroke-width=".6"/><circle cx="${x}" cy="${y}" r="3.5" fill="${sk}" stroke="${ol}" stroke-width=".9"/><circle cx="${x - 1.2}" cy="${y - .2}" r=".55" fill="#475569"/><circle cx="${x + 1.2}" cy="${y - .2}" r=".55" fill="#475569"/><path d="M${x - 1.2} ${y + 1.3} Q${x} ${y + 2.5} ${x + 1.2} ${y + 1.3}" stroke="#475569" stroke-width=".5" fill="none"/></g></g>`;
+  };
+  return `<svg viewBox="0 0 195 88" xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible"><defs><clipPath id="seatclip${uid || ''}"><rect x="29" y="44" width="129.5" height="30.4"/></clipPath></defs><g clip-path="url(#seatclip${uid || ''})">` + L.map(p => one(p[0], p[1], p[2], p[3])).join('') + '</g></svg>';
+};
+})(window);
 </script>
 </body></html>
