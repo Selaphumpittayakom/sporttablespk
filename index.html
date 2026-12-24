@@ -1640,6 +1640,9 @@ function renderCurrentSchedulePage() {
   const pairSlots = { 1: ['r1-2', 'r1-3'], 2: ['r1-4', 'r1-5'], 3: ['m1', 'r1-1'], 4: ['r1-6', 'm2'], 5: ['sf-1', 'sf-2'] };
 
   const extras = getExtrasForCombo(page.sport, page.gender, page.level);
+  // วัน/เวลาแข่ง: ดึงจากหน้าจัดโปรแกรมแข่งขัน (ถ้าลงไว้แล้ว) — ถ้ายังไม่ลงจะใช้ค่าที่กรอกเอง หรือแสดง TBD
+  let masterRows = {};
+  try { buildMasterModel(page.sport).rows.forEach(r => { if (r.g === page.gender && r.l === page.level) masterRows[r.p] = r; }); } catch (e) { masterRows = {}; }
   let tableRows = matches.map((m, idx) => {
     const elim1 = eliminatedSlots.has(pairSlots[m.pair][0]);
     const elim2 = eliminatedSlots.has(pairSlots[m.pair][1]);
@@ -1648,7 +1651,11 @@ function renderCurrentSchedulePage() {
     const isAdmin = currentMode === 'admin';
     const editable = isAdmin ? ' contenteditable="true"' : '';
     const ex = extras[idx];
-    const dateCell = isAdmin
+    const mr = masterRows[m.pair], mDate = mr && mr.date ? mr.date : '';
+    const mTime = mr && mr.start ? masterTimeText(mr, !!masterState(page.sport).startOnly) + (masterState(page.sport).startOnly ? '' : ' น.') : '';
+    const dateCell = mDate
+      ? '<span title="ดึงจากหน้าจัดโปรแกรมแข่งขัน" data-from-master="1">' + formatThaiDate(mDate) + (mTime ? '<span style="display:block;font-size:11px;font-weight:500;line-height:1.2;">' + mTime + '</span>' : '') + '</span>'
+      : isAdmin
       ? '<input type="date" data-extra-idx="'+idx+'" data-extra-field="date" value="'+ex.date+'" min="2026-01-01" max="2027-12-31" style="font-size:13px;width:100%;border:none;background:transparent;text-align:center;" onchange="updateExtra('+JSON.stringify(page.sport)+','+JSON.stringify(page.gender)+','+JSON.stringify(page.level)+','+idx+',\'date\',this.value)">'
       : (ex.date ? formatThaiDate(ex.date) : 'TBD');
     const venueCell = isAdmin
@@ -3338,6 +3345,8 @@ fetchSettingsOnly();
   }
   function renderHead() {
     const h = headerLinesFor('จับสลากลำดับขบวนพาเหรดและอัฒจันทร์เชียร์'); $('pd-head').innerHTML = headerHTML(h);
+    // หัวกระดาษมีโลโก้ทางซ้าย ทำให้กึ่งกลางของตัวหนังสือเยื้องไปทางขวา — เลื่อนข้อความสถานะให้กึ่งกลางตรงกับชื่อเรื่อง
+    const lg = $('pd-head').querySelector('img'); $('pd-status').style.paddingLeft = lg ? ((lg.offsetWidth || 56) + 11) + 'px' : '0';
   }
   function syncView(popFrom) {
     renderHead(); renderStage(-1); renderTokens(); renderPick();
