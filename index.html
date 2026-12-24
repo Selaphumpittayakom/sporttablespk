@@ -45,10 +45,13 @@
     .schedule-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
     .schedule-table th, .schedule-table td { border: 1.5px solid var(--table-border); padding: 6px 6px; text-align: center; line-height: 20px; white-space: nowrap; overflow: hidden; }
     .schedule-table th { background: var(--th-bg); color: var(--th-fg); font-weight: 600; }
-    .gtbl { border-collapse: separate !important; border-spacing: 5px !important; margin-left: auto; margin-right: auto; table-layout: fixed; }
-    .gtbl th, .gtbl td { border: none !important; border-radius: 10px; padding: 7px 8px !important; white-space: normal !important; overflow-wrap: anywhere; line-height: 20px; }
-    .gtbl td { box-shadow: inset 0 0 0 1px rgba(15,23,42,.14); background: #f8fafc; }
-    .gtbl td[style*="background"] { box-shadow: none; }
+    .gtbl, .rtbl { border-collapse: separate !important; border-spacing: 4px !important; margin-left: auto; margin-right: auto; }
+    .gtbl { table-layout: fixed; border-spacing: 5px !important; }
+    .gtbl th, .gtbl td, .rtbl th, .rtbl td { border: none !important; border-radius: 10px; line-height: 20px; }
+    .gtbl th, .gtbl td { padding: 7px 8px !important; white-space: normal !important; overflow-wrap: anywhere; }
+    .rtbl th, .rtbl td { padding: 6px 6px !important; border-radius: 8px; }
+    .gtbl td, .rtbl td { box-shadow: inset 0 0 0 1px rgba(15,23,42,.14); background: #f8fafc; }
+    .gtbl td[style*="background"], .rtbl td[style*="background"] { box-shadow: none; }
     .gtbl .gsc { font-size: 15px; letter-spacing: .5px; }
     .gtbl .gsc small { display: block; font-size: 11px; font-weight: 600; color: #b45309; letter-spacing: 0; }
     .schedule-table td[contenteditable="true"] { background: #f0f9ff; cursor: text; outline: none; }
@@ -1038,6 +1041,11 @@ function escapeXML(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 // สร้างตารางเป็น SVG ล้วนๆ จากค่าปัจจุบันใน DOM (เอาไว้ใช้แทนตอน capture ภาพเท่านั้น) วิธีนี้แก้ปัญหาตำแหน่ง/การจัดกึ่งกลางของข้อความในตาราง export ไม่ตรงกับหน้าเว็บ เพราะ SVG text ใช้พิกัดตรงๆ ไม่ต้องพึ่งการคำนวณ layout ของตารางที่ html2canvas ทำได้ไม่แม่นยำ
+// ทำให้ช่องตารางใน SVG ที่ส่งออก (PDF/JPG) มุมโค้ง มีช่องไฟ เหมือนหน้าจอ
+function svgRound(svg) {
+  return svg.replace(/<rect x="([\d.\-]+)" y="([\d.\-]+)" width="([\d.\-]+)" height="([\d.\-]+)" fill="([^"]+)" stroke="[^"]*" stroke-width="1.5"\/>/g, (m, x, y, w, h, f) =>
+    '<rect x="' + (+x + 2) + '" y="' + (+y + 2) + '" width="' + (w - 4) + '" height="' + (h - 4) + '" rx="7" fill="' + (f === '#ffffff' ? '#f8fafc' : f) + '"' + (f === '#ffffff' ? ' stroke="#cbd5e1" stroke-width="1"' : '') + '/>');
+}
 function buildTableSVG(table) {
   const headerCells = Array.from(table.querySelectorAll('thead th'));
   const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
@@ -1068,7 +1076,7 @@ function buildTableSVG(table) {
     y += rowHeight;
   });
   const totalHeight = y;
-  return '<svg width="'+totalWidth+'" height="'+totalHeight+'" viewBox="0 0 '+totalWidth+' '+totalHeight+'" style="display:block;">'+svg+'</svg>';
+  return '<svg width="'+totalWidth+'" height="'+totalHeight+'" viewBox="0 0 '+totalWidth+' '+totalHeight+'" style="display:block;">'+svgRound(svg)+'</svg>';
 }
 function swapTableForCapture(el) {
   const table = el.querySelector('.schedule-table');
@@ -1727,7 +1735,7 @@ function renderCurrentSchedulePage() {
         ${svgSlot('final', 701, 213, 120, 44)}
       </svg>
     </div>
-    <table class="schedule-table"><thead><tr><th style="width:6%;">คู่ที่</th><th style="width:13%;">ทีม</th><th style="width:5%;">VS</th><th style="width:13%;">ทีม</th><th style="width:11%;">รอบ</th><th style="width:15%;">วัน/เดือน/ปี</th><th style="width:16%;">สนาม</th><th style="width:21%;">หมายเหตุ</th></tr></thead><tbody>${tableRows}</tbody></table>
+    <table class="schedule-table rtbl"><thead><tr><th style="width:6%;">คู่ที่</th><th style="width:13%;">ทีม</th><th style="width:5%;">VS</th><th style="width:13%;">ทีม</th><th style="width:11%;">รอบ</th><th style="width:15%;">วัน/เดือน/ปี</th><th style="width:16%;">สนาม</th><th style="width:21%;">หมายเหตุ</th></tr></thead><tbody>${tableRows}</tbody></table>
     <p style="margin-top:0.2cm;font-size:12px;color:#64748b;text-align:center;">* หมายเหตุ : โปรแกรมอาจมีการเปลี่ยนแปลงได้ตามความเหมาะสม ขึ้นอยู่กับดุลยพินิจของคณะกรรมการ *</p>
   </div>`;
 
@@ -2587,7 +2595,7 @@ function masterTableHTML(model, rows, isAdmin) {
       + '<td>' + r.l + '</td><td>' + r.g + '</td><td>' + r.round + '</td>' + masterTeamCell(r.a) + '<td>พบ</td>' + masterTeamCell(r.b) + '<td></td></tr>'
       + (r.warn && isAdmin ? '<tr><td colspan="11" style="background:#fef2f2;color:#dc2626;font-size:12px;text-align:left;padding:2px 8px;">⚠ คู่ที่ ' + (r.num !== '' ? r.num : '-') + ': ' + escapeXML(r.warn) + '</td></tr>' : '');
   }).join('');
-  return '<table class="schedule-table" style="table-layout:auto;">' + head + '<tbody>' + body + '</tbody></table>';
+  return '<table class="schedule-table rtbl" style="table-layout:auto;max-width:1000px;">' + head + '<tbody>' + body + '</tbody></table>';
 }
 function renderMaster() {
   const isAdmin = currentMode === 'admin';
@@ -2678,7 +2686,7 @@ function masterBuildSVG(model) {
   svg += text(cx, y, '* หมายเหตุ : โปรแกรมอาจมีการเปลี่ยนแปลงได้ตามความเหมาะสม', 12, 500, '#64748b');
   y += 14;
   const totalW = W + PAD * 2;
-  return { markup: '<svg width="' + totalW + '" height="' + y + '" viewBox="0 0 ' + totalW + ' ' + y + '" style="display:block;">' + svg + '</svg>', w: totalW, h: y };
+  return { markup: '<svg width="' + totalW + '" height="' + y + '" viewBox="0 0 ' + totalW + ' ' + y + '" style="display:block;">' + svgRound(svg) + '</svg>', w: totalW, h: y };
 }
 async function masterCaptureCanvas() {
   const model = buildMasterModel(masterSport);
