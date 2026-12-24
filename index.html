@@ -45,6 +45,12 @@
     .schedule-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
     .schedule-table th, .schedule-table td { border: 1.5px solid var(--table-border); padding: 6px 6px; text-align: center; line-height: 20px; white-space: nowrap; overflow: hidden; }
     .schedule-table th { background: var(--th-bg); color: var(--th-fg); font-weight: 600; }
+    .gtbl { border-collapse: separate !important; border-spacing: 5px !important; margin-left: auto; margin-right: auto; table-layout: fixed; }
+    .gtbl th, .gtbl td { border: none !important; border-radius: 10px; padding: 7px 8px !important; white-space: normal !important; overflow-wrap: anywhere; line-height: 20px; }
+    .gtbl td { box-shadow: inset 0 0 0 1px rgba(15,23,42,.14); background: #f8fafc; }
+    .gtbl td[style*="background"] { box-shadow: none; }
+    .gtbl .gsc { font-size: 15px; letter-spacing: .5px; }
+    .gtbl .gsc small { display: block; font-size: 11px; font-weight: 600; color: #b45309; letter-spacing: 0; }
     .schedule-table td[contenteditable="true"] { background: #f0f9ff; cursor: text; outline: none; }
     .schedule-table td[contenteditable="true"]:focus { background: #dbeafe; outline: 2px solid #3b82f6; }
     .bracket-slot-snapshot { width: 120px; height: 44px; border: 2px dashed #94a3b8; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; position: relative; }
@@ -2272,8 +2278,10 @@ function masterCourtOf(sport, id, defIdx) {
 function masterMultiSortedIds(sport) {
   const st = masterState(sport), def = masterDefaultIds(sport);
   const key = id => { const t = masterItemTimes(st, st.items[id] || {}); return t.date ? t.date + ' ' + (t.start || '99:99') : '~'; };
-  return def.map((id, i) => ({ id, i, k: key(id), c: masterCourtOf(sport, id, i) }))
-    .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.c - b.c) || (a.i - b.i))).map(o => o.id);
+  const ord = (id, i) => { const o = (st.items[id] || {}).ord; return typeof o === 'number' ? o : i; };
+  // คู่ที่ยังไม่ลงเวลา เรียงตามลำดับ (ลำดับตั้งต้น หรือที่ผู้ใช้ลาก/กดลูกศรปรับ) — ไม่แยกตามสนาม เพื่อไม่ให้คู่รอบถัดไปขึ้นก่อนคู่ต้นทาง
+  return def.map((id, i) => ({ id, i, k: key(id), c: masterCourtOf(sport, id, i), o: ord(id, i) }))
+    .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.k === '~' ? (a.o - b.o) || (a.i - b.i) : (a.c - b.c) || (a.i - b.i)))).map(o => o.id);
 }
 function masterShortDate(iso) {
   if (!iso) return '';
@@ -2442,8 +2450,12 @@ function masterSwapTimes(idA, idB) {
   const st = masterState(masterSport);
   const pick = it => ({ date: (it || {}).date || '', start: (it || {}).start || '', end: (it || {}).end || '' });
   const a = pick(st.items[idA]), b = pick(st.items[idB]);
-  st.items[idA] = Object.assign({}, st.items[idA] || {}, b);
-  st.items[idB] = Object.assign({}, st.items[idB] || {}, a);
+  // ลำดับของคู่ที่ยังไม่ลงเวลา (ord) สลับกันด้วย — ไม่งั้นลากหรือกดลูกศรตอนยังไม่มีเวลาแล้วไม่มีอะไรเกิดขึ้น
+  const ids = masterDefaultIds(masterSport), pa = ids.indexOf(idA), pb = ids.indexOf(idB);
+  const oa = (st.items[idA] || {}).ord, ob = (st.items[idB] || {}).ord;
+  const ordA = typeof ob === 'number' ? ob : pb, ordB = typeof oa === 'number' ? oa : pa;
+  st.items[idA] = Object.assign({}, st.items[idA] || {}, b, { ord: ordA });
+  st.items[idB] = Object.assign({}, st.items[idB] || {}, a, { ord: ordB });
   saveMasterStore(); renderMaster();
 }
 function masterMoveRel(id, dir) {
@@ -2471,7 +2483,7 @@ function masterSetCourt(id, c) {
   st.items[id] = Object.assign({}, st.items[id] || {}, { court: +c });
   saveMasterStore(); renderMaster();
 }
-function masterResetOrder() { const st = masterState(masterSport); st.order = null; saveMasterStore(); renderMaster(); }
+function masterResetOrder() { const st = masterState(masterSport); st.order = null; Object.keys(st.items || {}).forEach(k => { delete st.items[k].ord; }); saveMasterStore(); renderMaster(); }
 function masterSetSlot(key, field, val) {
   const st = masterState(masterSport);
   if (typeof key === 'string') { st.items[key] = Object.assign({}, st.items[key] || {}); st.items[key][field] = val; }
@@ -2815,6 +2827,12 @@ function finalsMatchup(key) {
   const d = savedDraws[key] || {};
   return { a: d['sf-1'], b: d['sf-2'], champ: d['final'] };
 }
+// ช่องสกอร์นัดชิง (จัดวางตามคณะที่ลงช่อง sf-1 / sf-2) — ถ้ายังไม่มีผลแสดง "พบ"
+function finalsScoreCell(sp, g, l) {
+  const sc = window.PRO && PRO.finalScore ? PRO.finalScore(sp, g, l) : null;
+  if (!sc) return { t: 'พบ' };
+  return { t: sc.a + ' : ' + sc.b, sub: sc.pa != null ? 'จุดโทษ ' + sc.pa + '–' + sc.pb : '', sc: 1, b: 1 };
+}
 function finalsDay1Spec() {
   const st = finalsState(), rows = []; let n = 0;
   FINALS_DAY1_ORDER.forEach(sp => (genderOptions[sp] || []).forEach(g => {
@@ -2824,12 +2842,12 @@ function finalsDay1Spec() {
     levels.forEach((l, i) => {
       const m = finalsMatchup(sp + '|' + g + '|' + l);
       rows.push([i === 0 ? { t: n + '.', rs: levels.length } : null, i === 0 ? { t: (FINALS_SPORT_LABEL[sp] || sp) + ' (' + g + ')', rs: levels.length } : null,
-        { t: l }, finalsTeamCell(m.a), { t: 'พบ' }, finalsTeamCell(m.b), finalsTeamCell(m.champ)]);
+        { t: l }, finalsTeamCell(m.a), finalsScoreCell(sp, g, l), finalsTeamCell(m.b), finalsTeamCell(m.champ)]);
     });
   }));
   return {
     header: headerLinesFor('โปรแกรมการแข่งขันกีฬา - กรีฑาคณะสี'), extra: ['รอบชิงชนะเลิศ วันที่ ' + finalsThaiLongDate(st.date1)],
-    tables: [{ widths: [70, 190, 90, 120, 36, 120, 120], head: [{ t: 'รายการที่' }, { t: 'ประเภทกีฬา' }, { t: 'ระดับชั้น' }, { t: 'คู่ชิงชนะเลิศ', cs: 3 }, { t: 'ทีมชนะ' }], rows: rows }],
+    tables: [{ widths: [64, 146, 74, 110, 96, 110, 110], head: [{ t: 'รายการที่' }, { t: 'ประเภทกีฬา' }, { t: 'ระดับชั้น' }, { t: 'คู่ชิงชนะเลิศ (สกอร์)', cs: 3 }, { t: 'ทีมชนะ' }], rows: rows }],
     note: '* หมายเหตุ : โปรแกรมอาจมีการเปลี่ยนแปลงได้ตามความเหมาะสม • ฟุตบอลชาย ม.ปลาย แข่งในวันที่ 2 ร่วมกับกรีฑา',
     file: 'โปรแกรมนัดชิง-วันที่1'
   };
@@ -2840,14 +2858,15 @@ function finalsDay2Spec() {
     let name = ev.name, num = '';
     if (ev.kind === 'football') {
       const m = finalsMatchup(FINALS_FB_KEY);
-      name = 'กีฬาฟุตบอล (' + (teamData[m.a] ? teamData[m.a].name : '.........') + ' พบ ' + (teamData[m.b] ? teamData[m.b].name : '.........') + ')';
+      const fs = window.PRO && PRO.finalScore ? PRO.finalScore('ฟุตบอล', 'ชาย', 'ม.ปลาย') : null;
+      name = 'กีฬาฟุตบอล (' + (teamData[m.a] ? teamData[m.a].name : '.........') + (fs ? ' ' + fs.a + ' : ' + fs.b + ' ' : ' พบ ') + (teamData[m.b] ? teamData[m.b].name : '.........') + ')' + (fs && fs.pa != null ? ' ดวลจุดโทษ ' + fs.pa + '–' + fs.pb + ' ดวลจุดโทษด้วย' : '');
     }
     num = String(++n).padStart(3, '0');
     rows.push([{ t: num }, { t: name, a: 'left' }, { t: ev.gender }, { t: ev.level }, { t: ev.time }, { t: ev.note }]);
   });
   return {
     header: headerLinesFor('สูจิบัตรการแข่งขันกีฬา – กรีฑาคณะสี'), extra: ['วันที่ ' + finalsThaiLongDate(st.date2)],
-    tables: [{ widths: [64, 330, 60, 80, 130, 90], head: [{ t: 'ลำดับที่' }, { t: 'รายการแข่งขัน' }, { t: 'เพศ' }, { t: 'ระดับชั้น' }, { t: 'เวลา' }, { t: 'หมายเหตุ' }], rows: rows }],
+    tables: [{ widths: [66, 250, 52, 66, 146, 90], head: [{ t: 'ลำดับที่' }, { t: 'รายการแข่งขัน' }, { t: 'เพศ' }, { t: 'ระดับชั้น' }, { t: 'เวลา' }, { t: 'หมายเหตุ' }], rows: rows }],
     note: '* หมายเหตุ : โปรแกรมอาจมีการเปลี่ยนแปลงได้ตามความเหมาะสม',
     file: 'โปรแกรมนัดชิง-วันที่2'
   };
@@ -2860,7 +2879,7 @@ function finalsResultsSpec() {
   });
   return {
     header: headerLinesFor('ผลการแข่งขันกรีฑาคณะสี'), extra: [],
-    tables: [{ widths: [64, 250, 60, 80, 110, 110, 110], head: [{ t: 'ลำดับที่' }, { t: 'รายการแข่งขัน' }, { t: 'เพศ' }, { t: 'ระดับชั้น' }, { t: 'ทอง' }, { t: 'เงิน' }, { t: 'ทองแดง' }], rows: rows }],
+    tables: [{ widths: [66, 230, 52, 66, 100, 100, 100], head: [{ t: 'ลำดับที่' }, { t: 'รายการแข่งขัน' }, { t: 'เพศ' }, { t: 'ระดับชั้น' }, { t: 'ทอง' }, { t: 'เงิน' }, { t: 'ทองแดง' }], rows: rows }],
     note: '', file: 'ผลกรีฑา'
   };
 }
@@ -2950,9 +2969,10 @@ function gHTML(spec) {
   const titles = headerHTML(spec.header) + (spec.extra || []).map(t => '<div style="text-align:center;font-size:14px;font-weight:600;margin-bottom:6px;">' + escapeXML(t) + '</div>').join('');
   const tabs = spec.tables.map(tb => {
     const head = '<thead><tr>' + tb.head.map((h, i) => '<th' + (h.cs ? ' colspan="' + h.cs + '"' : '') + '>' + escapeXML(h.t) + '</th>').join('') + '</tr></thead>';
-    const body = tb.rows.map(row => '<tr>' + row.map(c => c === null ? '' : '<td' + (c.rs ? ' rowspan="' + c.rs + '"' : '') + (c.cs ? ' colspan="' + c.cs + '"' : '') + ' style="' + gCellStyle(c) + '">' + escapeXML(c.t) + '</td>').join('') + '</tr>').join('');
+    const body = tb.rows.map(row => '<tr>' + row.map(c => c === null ? '' : '<td' + (c.rs ? ' rowspan="' + c.rs + '"' : '') + (c.cs ? ' colspan="' + c.cs + '"' : '') + (c.sc ? ' class="gsc"' : '') + ' style="' + gCellStyle(c) + '">' + (c.sc ? escapeXML(c.t) + (c.sub ? '<small>' + escapeXML(c.sub) + '</small>' : '') : escapeXML(c.t)) + '</td>').join('') + '</tr>').join('');
+    const tw = tb.widths.reduce((a, b) => a + b, 0), cg = '<colgroup>' + tb.widths.map(w => '<col style="width:' + w + 'px">').join('') + '</colgroup>';
     return (tb.caption ? '<div style="font-weight:700;font-size:16px;margin:14px 0 6px;color:var(--title-color);">' + escapeXML(tb.caption) + '</div>' : '')
-      + '<table class="schedule-table" style="table-layout:auto;margin-top:6px;">' + head + '<tbody>' + body + '</tbody></table>';
+      + '<table class="schedule-table gtbl" style="width:' + tw + 'px;max-width:100%;margin-top:6px;">' + cg + head + '<tbody>' + body + '</tbody></table>';
   }).join('');
   return '<div style="margin-bottom:8px;">' + titles + '</div>' + tabs + (spec.note ? '<p style="margin-top:6px;font-size:12px;color:#64748b;text-align:center;">' + escapeXML(spec.note) + '</p>' : '');
 }
@@ -2972,7 +2992,7 @@ function gSVG(spec) {
     tb.head.forEach(h => {
       const span = h.cs || 1; let w = 0;
       for (let k = 0; k < span; k++) w += tb.widths[ci + k];
-      svg += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + headH + '" fill="' + activePalette.thBg + '" stroke="' + bd + '" stroke-width="1.5"/>' + text(x + w / 2, y + headH / 2, h.t, 14, 700, activePalette.thFg);
+      svg += '<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="' + (w - 4) + '" height="' + (headH - 4) + '" rx="8" fill="' + activePalette.thBg + '"/>' + text(x + w / 2, y + headH / 2, h.t, 14, 700, activePalette.thFg);
       x += w; ci += span;
     });
     y += headH;
@@ -2983,7 +3003,7 @@ function gSVG(spec) {
         if (c !== null) {
           const span = c.cs || 1; let w = 0; for (let q = 0; q < span; q++) w += tb.widths[k + q];
           const h = rowH * (c.rs || 1);
-          svg += '<rect x="' + cx + '" y="' + (y + ri * rowH) + '" width="' + w + '" height="' + h + '" fill="' + (c.bg || '#ffffff') + '" stroke="' + bd + '" stroke-width="1.5"/>';
+          svg += '<rect x="' + (cx + 2) + '" y="' + (y + ri * rowH + 2) + '" width="' + (w - 4) + '" height="' + (h - 4) + '" rx="8" fill="' + (c.bg || '#f8fafc') + '"' + (c.bg ? '' : ' stroke="#cbd5e1" stroke-width="1"') + '/>';
           if (c.t) {
             const size = fit(c.t, w, 13);
             if (c.a === 'left') svg += text(cx + 8, y + ri * rowH + h / 2, c.t, size, c.b ? 700 : 600, c.fg || '#0f172a', 'start');
@@ -5254,6 +5274,14 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   PRO.parseScore = parseScore;
   // ข้อความคะแนน: 1 : 1 (จุดโทษ 4–3) — ฟุตบอล/ฟุตซอลที่ดวลจุดโทษจะมีหมายเหตุ "ดวลจุดโทษด้วย"
   PRO.PEN_SPORTS = ['ฟุตบอล', 'ฟุตซอล'];
+  // สกอร์นัดชิง (คู่ที่ 5) จัดเรียงตามช่อง sf-1 / sf-2 ของสาย — ใช้ในหน้าโปรแกรมนัดชิง
+  PRO.finalScore = (sp, g, l) => {
+    const d = savedDraws[sp + '|' + g + '|' + l] || {}, v = PRO.scores[sp + '|' + g + '|' + l + '|5'], s = v && parseScore(v);
+    if (!s || !d['sf-1'] || !d['sf-2']) return null;
+    if (s.x === d['sf-1'] && s.y === d['sf-2']) return { a: s.sx, b: s.sy, pa: s.px, pb: s.py };
+    if (s.x === d['sf-2'] && s.y === d['sf-1']) return { a: s.sy, b: s.sx, pa: s.py, pb: s.px };
+    return null;
+  };
   PRO.hasPen = sc => !!sc && sc.pa != null && sc.pb != null;
   PRO.scoreInner = (sc, sep) => sc.a + (sep || ' : ') + sc.b;
   PRO.penNote = sc => PRO.hasPen(sc) ? '<small class="pro-pen">(ดวลจุดโทษ ' + sc.pa + '–' + sc.pb + ')</small><small class="pro-pen2">ดวลจุดโทษด้วย</small>' : '';
