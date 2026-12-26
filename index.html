@@ -28,6 +28,7 @@
     .bracket-slot.filled { border-style: solid; border-color: #475569; }
 #mode-screen{--mode-bg: linear-gradient(135deg,#1e3a8a,#2563eb,#1e1b4b);--icon-bg: linear-gradient(135deg,#2563eb,#1e3a8a);--icon-glow: rgba(37,99,235,0.35);--cta-bg: linear-gradient(135deg, rgb(59, 130, 246), rgb(29, 78, 216));--cta-fg: rgb(255, 255, 255);--title-color: rgb(30, 41, 59);--admin-pill-bg: rgba(255,255,255,0.14);--admin-pill-fg: rgba(255,255,255,0.85);}
     :root { --connector: #475569; --cover-bg: linear-gradient(135deg, #1e40af 0%, #1e3a8a 50%, #1e40af 100%); --mode-bg: linear-gradient(135deg,#1e3a8a,#2563eb,#1e1b4b); --icon-bg: linear-gradient(135deg,#2563eb,#1e3a8a); --cta-bg: linear-gradient(135deg, rgb(59, 130, 246), rgb(29, 78, 216)); --cta-fg: rgb(255, 255, 255); --start-btn-bg: rgb(59, 130, 246); --start-btn-fg: rgb(255, 255, 255); --title-color: rgb(30, 41, 59); --cover-sub: rgb(219, 234, 254); --icon-glow: rgba(37,99,235,0.35); --auto-btn-bg: rgb(124, 58, 237); --auto-btn-fg: rgb(255, 255, 255); --preset-btn-bg: rgb(217, 119, 6); --preset-btn-fg: rgb(255, 255, 255); --th-bg: #1e293b; --th-fg: #ffffff; --table-border: #334155; --cover-text: #ffffff; --cover-shadow: rgba(0, 0, 0, 0.3) 0 4px 12px; --cover-shadow-sm: rgba(0, 0, 0, 0.2) 0 2px 8px; --chip-bg: rgba(255,255,255,0.16); --admin-pill-bg: rgba(255,255,255,0.14); --admin-pill-fg: rgba(255,255,255,0.85); }
+    #page-title-name { text-wrap: balance; }
     .cover-event-title { display: block; font-size: 64px; font-weight: 800; color: var(--cover-text, #ffffff); white-space: nowrap; line-height: 1.2; margin-bottom: 0.6cm; text-shadow: var(--cover-shadow); outline: none; }
     .cover-themed-line { display: block; font-size: 26px; font-weight: 600; color: var(--cover-sub); text-shadow: var(--cover-shadow-sm); line-height: 1.5; margin-bottom: 0.6cm; }
     #cover-line1, #cover-line2 { display: none !important; }
@@ -847,7 +848,7 @@ function themedTitle() {
   return (themeHost && teamData[themeHost]) ? 'หลังเขียว - ' + teamData[themeHost].name + 'เกมส์' : 'หลังเขียวเกมส์';
 }
 function fullTitle() {
-  return (themeHost && teamData[themeHost]) ? themedTitle() + ' ครั้งที่ ' + eventEdition : themedTitle();
+  return (themeHost && teamData[themeHost]) ? themedTitle() + ' ครั้งที่\u00A0' + eventEdition : themedTitle();
 }
 // ปรับขนาดตัวอักษรชื่อรายการหน้าปก ไม่ให้ตกบรรทัด
 function fitCoverTitle() {
@@ -911,7 +912,7 @@ function applyTheme() {
   if (q('cover-edition-num')) q('cover-edition-num').textContent = eventEdition;
   try { fitCoverTitle(); } catch (e) {}
   if (q('mode-year-line')) q('mode-year-line').textContent = 'ประจำปี ' + shownYear();
-  if (q('page-title-name')) q('page-title-name').textContent = fullTitle();
+  if (q('page-title-name')) q('page-title-name').innerHTML = fullTitle().split(' ครั้งที่').map((x, i) => '<span style="white-space:nowrap">' + (i ? 'ครั้งที่' : '') + x.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join(' ');
   const sel = q('host-select'); if (sel) sel.value = themeHost;
   updateDocumentTitle();
   const sp = q('schedule-page');
@@ -1660,7 +1661,7 @@ function renderCurrentSchedulePage() {
       : (ex.date ? formatThaiDate(ex.date) : 'TBD');
     const venueCell = isAdmin
       ? '<span contenteditable="true" data-extra-idx="'+idx+'" data-extra-field="venue" oninput="updateExtra('+JSON.stringify(page.sport)+','+JSON.stringify(page.gender)+','+JSON.stringify(page.level)+','+idx+',\'venue\',this.textContent)">'+ex.venue+'</span>'
-      : ex.venue;
+      : ex.venue + (mr && masterCfg(page.sport).courts > 1 ? '<span style="display:block;font-size:11px;font-weight:500;line-height:1.2;">' + masterCfg(page.sport).names[mr.court - 1] + '</span>' : '');
     const noteCell = isAdmin
       ? '<span contenteditable="true" data-extra-idx="'+idx+'" data-extra-field="note" oninput="updateExtra('+JSON.stringify(page.sport)+','+JSON.stringify(page.gender)+','+JSON.stringify(page.level)+','+idx+',\'note\',this.textContent)">'+ex.note+'</span>'
       : ex.note;
@@ -2233,11 +2234,12 @@ const MASTER_SPORTS = ['ฟุตบอล', 'ฟุตซอล', 'วอลเ
 const MASTER_CFG = {
   'ตะกร้อ': { courts: 2, noTeamOverlap: true, names: ['สนามที่ 1', 'สนามที่ 2'] },
   'วอลเลย์บอล': { courts: 2, byGender: { 'ชาย': 1, 'หญิง': 2 }, names: ['สนามที่ 1 (ประเภทชาย)', 'สนามที่ 2 (ประเภทหญิง)'] },
-  'เปตอง': { startOnly: true }
+  'เปตอง': { startOnly: true, live: 4 },
+  'บาสเกตบอล': { live: 2 }
 };
 function masterCfg(sport) {
   const c = MASTER_CFG[sport] || {};
-  return { courts: c.courts || 1, byGender: c.byGender || null, noTeamOverlap: !!c.noTeamOverlap, names: c.names || [''], defStartOnly: !!c.startOnly };
+  return { courts: c.courts || 1, byGender: c.byGender || null, noTeamOverlap: !!c.noTeamOverlap, names: c.names || [''], defStartOnly: !!c.startOnly, defLive: c.live || 1 };
 }
 const MASTER_DEFAULT_VENUE = 'สนามกีฬาโรงเรียนเสลภูมิพิทยาคม อำเภอเสลภูมิ จังหวัดร้อยเอ็ด';
 const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -2256,6 +2258,7 @@ function masterState(sport) {
   if (!st.items) st.items = {};
   if (st.startOnly === undefined) st.startOnly = cfg.defStartOnly;
   if (st.perDay === undefined) st.perDay = 0;
+  if (!(st.liveCourts >= 1)) st.liveCourts = cfg.defLive;
   return st;
 }
 const masterToMin = t => { const a = (t || '0:0').split(':').map(Number); return a[0] * 60 + (a[1] || 0); };
@@ -2567,9 +2570,10 @@ function masterSettingsHTML(model) {
     ? num('จำนวนคู่ต่อวัน (0 = แบ่งเท่าๆ กันอัตโนมัติ)', 'perDay', 'คู่')
     : num('ความยาวแต่ละคู่', 'dur', 'นาที') + num('พักระหว่างคู่', 'gap', 'นาที')
       + '<label class="text-sm text-slate-600 mr-3">พักเที่ยง <input type="time" value="' + st.lunchStart + '" onchange="masterSetField(\'lunchStart\',this.value)" class="border rounded px-2 py-1 text-sm"> – <input type="time" value="' + st.lunchEnd + '" onchange="masterSetField(\'lunchEnd\',this.value)" class="border rounded px-2 py-1 text-sm"></label>';
+  const liveNote = cfg.courts === 1 ? '<div class="mb-3">' + num('จำนวนสนามจริง (หน้ากำลังแข่ง/จอใหญ่ จะแสดงคู่ที่กำลังแข่งเท่าจำนวนนี้ และเลื่อนคิวเมื่อบันทึกผล)', 'liveCourts', 'สนาม') + '</div>' : '';
   const courtNote = cfg.courts > 1
     ? '<p class="text-xs text-slate-500 mb-2">' + (cfg.byGender ? 'สนาม 1 = ประเภทชาย • สนาม 2 = ประเภทหญิง (ตายตัว) จัดแข่งพร้อมกันได้' : '2 สนามแข่งพร้อมกันได้ ระบบจัดไม่ให้คณะเดียวกันลงแข่งซ้อนเวลา และให้คู่ที่ต้องรอผลแข่งทีหลังเสมอ • เปลี่ยนสนามของแต่ละคู่ได้ในตาราง') + '</p>' : '';
-  return '<div class="font-bold text-slate-700 mb-2">ตั้งค่าการจัดวันและเวลา (' + sport + ')</div>' + courtNote + modeSel + dayRows
+  return '<div class="font-bold text-slate-700 mb-2">ตั้งค่าการจัดวันและเวลา (' + sport + ')</div>' + courtNote + modeSel + liveNote + dayRows
     + '<button onclick="masterAddDay()" class="text-sm px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 mb-3">+ เพิ่มวันแข่งขัน</button><br>' + timing
     + '<div class="mt-3 flex flex-wrap gap-2"><button onclick="masterAutoSchedule()" class="px-4 py-2 rounded-lg font-semibold text-sm text-white" style="background:#16a34a;">⚡ จัดวันและเวลาอัตโนมัติ</button>'
     + (cfg.courts === 1 ? '<button onclick="masterResetOrder()" class="px-4 py-2 rounded-lg font-semibold text-sm bg-slate-200 hover:bg-slate-300">↺ คืนลำดับคู่เริ่มต้น</button>' : '') + '</div>'
@@ -3858,7 +3862,7 @@ html.pro-tk body{padding-top:calc(1rem + 36px)!important}
 .pro-sb-big{gap:1.8vh}.pro-sb-big .pro-sb-row{gap:2vw}.pro-sb-big .pro-sb-rank{font-size:5vh;width:7vw}.pro-sb-big .pro-chip{font-size:3.8vh;padding:.2vh 1.2vw}
 .pro-sb-big .pro-sb-pts{font-size:4.6vh}.pro-sb-big .pro-sb-pts small{font-size:2vh}.pro-sb-big .pro-bar{height:2.4vh;margin:.8vh 0}.pro-sb-big .pro-sb-med{font-size:2.3vh}
 /* นัดแข่ง */
-.pro-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.pro-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:10px}
 .pro-mc{border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;background:#fff}
 .pro-mc.pro-st-live{border-color:#16a34a;box-shadow:0 0 0 2px rgba(22,163,74,.25)}.pro-mc.pro-st-overdue{border-color:#f59e0b;background:#fffbeb}
 .pro-mc.pro-st-done{background:#f8fafc}.pro-mc-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:#475569}.pro-mc-t{font-weight:600}
@@ -3918,6 +3922,9 @@ details.pro-det>summary{cursor:pointer;font-size:18px;font-weight:700;color:#0f1
 #pro-big-body{position:relative}#pro-big-in{will-change:transform}
 .pro-sb-big{gap:1.1vh}.pro-sb-big .pro-sb-rank{font-size:4vh}.pro-sb-big .pro-chip{font-size:3vh;padding:.1vh 1vw}
 .pro-sb-big .pro-sb-pts{font-size:3.6vh}.pro-sb-big .pro-sb-pts small{font-size:1.8vh}.pro-sb-big .pro-bar{height:1.7vh;margin:.5vh 0}.pro-sb-big .pro-sb-med{font-size:2vh}
+
+.pro-bk h4{display:flex;justify-content:space-between;align-items:baseline}.pro-win-h{font-size:.8em;color:#b45309}
+@media(max-width:900px){.pro-bkgrid{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}.pro-bk{padding:10px 12px}.pro-bk-row{gap:6px}#pro-big-body{padding:12px}.pro-grid-big{grid-template-columns:1fr}.pro-big-head{padding:10px 14px;gap:8px}.pro-big-ctl button{padding:6px 10px;font-size:16px}}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -5326,9 +5333,17 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
         m.aName = r.a.name; m.bName = r.b.name; m.num = r.num; m.court = r.court; m.courtName = (model.cfg.names[r.court - 1] || ''); m.date = r.date; m.start = r.start; m.end = r.end; m.warn = r.warn; m.startOnly = !!model.st.startOnly; m.dur = +model.st.dur || 45;
         m.s = dt(r.date, r.start);
         m.e = r.end ? dt(r.date, r.end) : (m.s && !m.startOnly ? new Date(m.s.getTime() + m.dur * 60000) : null);
-        m.status = PRO.statusOf(m);
+        m.status = PRO.statusOf(m); m.pos = r.pos;
         out.push(m);
       });
+      // กีฬาที่ไม่แยกสนามในตาราง แต่สนามจริงมีหลายสนาม (บาส/เปตอง): ใช้ระบบคิว
+      // คู่ที่ยังไม่จบและทีมครบ เรียงตามลำดับ → N คู่แรก = กำลังแข่ง, N คู่ถัดไป = ถัดไป (บันทึกผลแล้วคิวเลื่อนเอง)
+      const N = model.cfg.courts === 1 ? (+model.st.liveCourts || 1) : 1;
+      if (N > 1) {
+        const mine = out.filter(m => m.sport === sp); mine.forEach(m => { m.queue = true; if (!m.fin && !(m.A && m.B)) m.status = 'tbd'; });
+        const q = mine.filter(m => !m.fin && m.A && m.B).sort((a, b) => a.pos - b.pos);
+        q.forEach((m, i) => { m.status = i < N ? 'live' : (i < 2 * N ? 'next' : 'tbd'); });
+      }
     });
     return out;
   };
@@ -5550,14 +5565,16 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const rows = [1, 2, 3, 4, 5].map(p => {
       const m = PRO.matchInfo(sp, g, l, p), nm = x => x ? chip(x, 'font-size:1.05em;' + (m.fin && m.win && m.win !== x ? 'background:#cbd5e1;color:#64748b;filter:grayscale(100%);opacity:.8' : '')) : '<span class="pro-chip pro-chip-empty">…</span>';
       const sc = m.sc ? m.sc.a + '-' + m.sc.b + (PRO.hasPen(m.sc) ? ' <small class="pro-pen">(จุดโทษ ' + m.sc.pa + '–' + m.sc.pb + ')</small>' : '') : (m.fin ? '✔' : 'vs');
-      return '<div class="pro-bk-row' + (m.fin ? ' done' : '') + '"><small>' + (p === 5 ? 'ชิง' : 'คู่' + p) + '</small>' + nm(m.A) + '<b>' + sc + '</b>' + nm(m.B) + (m.win ? '<span class="pro-win">🏆 ' + esc(teamData[m.win].name) + '</span>' : '') + '</div>';
+      return '<div class="pro-bk-row' + (m.fin ? ' done' : '') + '"><small>' + (p === 5 ? 'ชิง' : 'คู่' + p) + '</small>' + nm(m.A) + '<b>' + sc + '</b>' + nm(m.B) + (p === 5 && m.win ? '<span class="pro-win">🏆 ' + esc(teamData[m.win].name) + '</span>' : '') + '</div>';
     }).join('');
-    return '<div class="pro-bk"><h4>' + esc((g === 'ชาย-หญิง' ? '' : g + ' ') + l) + '</h4>' + rows + '</div>';
+    return '<div class="pro-bk"><h4><span>' + esc((g === 'ชาย-หญิง' ? '' : g + ' ') + l) + '</span><span class="pro-win-h">ผู้ชนะ</span></h4>' + rows + '</div>';
   }
+  // แสดงกีฬาละ 1 นัด (กีฬาที่มี 2 สนามแสดงสนามละ 1 นัด) — รายการถูกเรียงตามเวลาอยู่แล้ว
+  function onePerCourt(arr) { const seen = {}; return arr.filter(m => { if (m.queue) return true; const k = m.sport + '|' + (m.court || 1); return seen[k] ? false : (seen[k] = 1); }); }
   function bigSlides() {
     const s = [];
     s.push({ t: '📊 รวมผลการแข่งขันล่าสุด', h: () => scoreboardHTML(true) });
-    s.push({ t: '⏱ กำลังแข่ง และนัดถัดไป', h: () => { const g = matchGroups(); return '<div class="pro-bigcols"><div><h3>กำลังแข่ง</h3>' + (g.live.length ? g.live.slice(0, 6).map(matchCard).join('') : '<div class="pro-empty">—</div>') + '</div><div><h3>ถัดไป</h3>' + (g.next.length ? g.next.slice(0, 6).map(matchCard).join('') : '<div class="pro-empty">—</div>') + '</div></div>'; } });
+    s.push({ t: '⏱ กำลังแข่ง และนัดถัดไป', h: () => { const g = matchGroups(); return '<div class="pro-bigcols"><div><h3>กำลังแข่ง</h3>' + (g.live.length ? onePerCourt(g.live).map(matchCard).join('') : '<div class="pro-empty">—</div>') + '</div><div><h3>ถัดไป</h3>' + (g.next.length ? onePerCourt(g.next).map(matchCard).join('') : '<div class="pro-empty">—</div>') + '</div></div>'; } });
     s.push({ t: '✅ ผลล่าสุด', h: () => { const g = matchGroups(); const seen = {}, latest = g.done.slice().sort((a, b) => (b.s ? b.s.getTime() : 0) - (a.s ? a.s.getTime() : 0) || b.p - a.p || (b.num || 0) - (a.num || 0)).filter(m => seen[m.sport] ? false : (seen[m.sport] = 1)); return latest.length ? '<div class="pro-grid pro-grid-big">' + latest.map(matchCard).join('') + '</div>' : '<div class="pro-empty">ยังไม่มีผล</div>'; } });
     MASTER_SPORTS.forEach(sp => {
       const cards = []; (genderOptions[sp] || []).forEach(g => (levelOptions[sp + '|' + g] || []).forEach(l => { const c = bracketCard(sp, g, l); if (c) cards.push(c); }));
