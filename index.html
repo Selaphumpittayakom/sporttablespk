@@ -4061,6 +4061,12 @@ details.pro-det>summary{cursor:pointer;font-size:18px;font-weight:700;color:#0f1
 .pro-rm-go{line-height:1.3}.pro-rm-go small{font-size:.65em;font-weight:600;opacity:.9}
 html.pro-lvparade #parade-page>.no-print{display:none!important}html.pro-lvparade #parade-page{padding-top:8px}
 .pro-rm-state{text-align:center;font-size:clamp(18px,4vw,26px);font-weight:700;color:#475569;padding:14px 0}
+
+.pro-logrow{flex-wrap:wrap}.pro-logrow>div:first-child{flex:1;min-width:200px}.pro-logrow.busy{background:#f0f9ff;border-radius:12px}
+.pro-lkprog{flex-basis:100%;margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #bae6fd}.pro-lkprog.ok{border-color:#86efac;background:#f0fdf4}.pro-lkprog.err{border-color:#fca5a5;background:#fef2f2}
+.pro-lkbar{height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden}.pro-lkbar i{display:block;height:100%;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .5s}.pro-lkprog.err .pro-lkbar i{background:#ef4444}
+.pro-lksteps{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px;color:#94a3b8;font-weight:600}.pro-lksteps .cur{color:#0369a1}.pro-lksteps .done{color:#16a34a}
+.pro-lkmsg{margin-top:6px;font-size:14px;font-weight:700;color:#334155}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -6358,12 +6364,24 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     year = year || dataYear; if (!year) { PRO.toast('ยังไม่ได้เลือกปี', 'err'); return; }
     const lk0 = (lastSheetData && lastSheetData['__lock__||~' + year]) || {}, on = lk0[name] !== '1';
     if (!(await PRO.confirm((on ? 'ล็อก' : 'ปลดล็อก') + LNAME[name] + ' ปี ' + year + '?' + (on ? '\nล็อกแล้วจะแก้ไขไม่ได้เลยจนกว่าจะปลดล็อก' : ''), on ? 'ล็อก' : 'ปลดล็อก'))) return;
-    localChangeCounter++;
+    if (PRO.lockBusy) return;
+    const B = PRO.lockBusy = { name: name, year: year, on: on, step: 0, err: '' }, R = () => { if (window.proAdmRender) proAdmRender(); };
+    const bu = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', bu);   // กันปิดหน้าก่อนเสร็จ
+    const end = (ms) => { window.removeEventListener('beforeunload', bu); setTimeout(() => { if (PRO.lockBusy === B) { PRO.lockBusy = null; R(); } }, ms); };
+    R(); localChangeCounter++;
     const j = await PRO.send({ action: 'setLock', name: name, year: year, value: on }); lastSheetWriteAt = Date.now();
-    if (!j || !j.ok) { PRO.toast('❌ ' + PRO.errText(j && j.error), 'err'); return; }
+    if (!j || !j.ok) { B.err = PRO.errText(j && j.error); R(); PRO.toast('❌ ' + B.err, 'err'); end(4000); return; }
+    B.step = 1; R();
+    try {   // ตรวจสอบกลับจากชีตว่าค่าล็อกถูกบันทึกจริง
+      const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json(), now = ((data || {})['__lock__||~' + year] || {})[name] === '1';
+      if (now !== on) B.warn = 'ชีตยังไม่ตรงกับคำสั่ง อาจกำลังซิงก์ — ลองรีเฟรชอีกครั้ง';
+      if (lastSheetData) lastSheetData['__lock__||~' + year] = (data || {})['__lock__||~' + year] || {};
+    } catch (e) { B.warn = 'ตรวจสอบกลับไม่ได้ (คำสั่งถูกส่งไปแล้ว)'; }
+    B.step = 2; R();
     if (year === dataYear) { PRO.lock = Object.assign({}, PRO.lock); PRO.lock[name] = on; }
     if (lastSheetData) { const o = lastSheetData['__lock__||~' + year] = Object.assign({}, lastSheetData['__lock__||~' + year] || {}); if (on) o[name] = '1'; else delete o[name]; }
-    PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); proApplyDrawLock(); PRO.refresh();
+    proApplyDrawLock(); PRO.refresh();
+    B.step = 3; R(); PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); end(1800);
   };
   const oldUI = window.proRefreshUI;
   window.proRefreshUI = function () { if (oldUI) oldUI.apply(this, arguments); proApplyDrawLock(); };
@@ -6434,8 +6452,44 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       + '<div class="pro-rm-list">' + L.map(x => '<button class="' + (x.k === cur ? 'on' : '') + (drawn(x.k) ? ' ok' : '') + '" onclick="proRmSel(\'' + esc(x.k) + '\')">' + (drawn(x.k) ? '✔ ' : '') + esc(nameOf(x)) + '</button>').join('') + '</div>'
       + '<div class="pro-muted pro-center">จอใหญ่ต้องเปิดชุด "🎲 จับสลากสด" (ปุ่มบนหัวจอใหญ่) จึงจะแสดงผลตามเครื่องนี้</div>';
   }
-  window.proRmShuffleColors = function () { if (typeof shuffleTeamOrder === 'function') shuffleTeamOrder(); };   // (ตัวครอบด้านล่างจะส่งลำดับใหม่ไปจอใหญ่)
-  { const o = window.shuffleTeamOrder; if (typeof o === 'function') window.shuffleTeamOrder = function () { const r = o.apply(this, arguments); try { if (currentMode === 'admin' && rmStep === 'draw') { const L = combos(); if (!cur || !L.some(c => c.k === cur)) cur = (L.find(c => !drawn(c.k)) || L[0] || {}).k || ''; publish({ k: cur, d: 0 }); } } catch (e) { /* ไม่กระทบ */ } return r; }; }
+  // ---------- สุ่มลำดับสี: แอนิเมชันแบบ A (การ์ดสลับตำแหน่งรัวๆ) รวม 5 วินาที — เล่นทั้งหน้าจับสลากและจอใหญ่ ----------
+  const SHUF_MS = 5000, sleepMs = ms => new Promise(r => setTimeout(r, ms));
+  PRO.shuffleAnim = async function (pool, finalIds, total) {
+    total = total || SHUF_MS;
+    const cards = () => Array.from(pool.querySelectorAll('[data-team]')), rnd = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const apply = (ids, dur, ease) => {   // FLIP: จัดลำดับ DOM ใหม่ แล้วให้การ์ดเลื่อนจากตำแหน่งเดิม
+      const cs = cards(), before = new Map(cs.map(c => { const r = c.getBoundingClientRect(); return [c, [r.left, r.top]]; }));
+      ids.forEach(id => { const c = pool.querySelector('[data-team="' + id + '"]'); if (c) pool.appendChild(c); });
+      cs.forEach(c => { const r = c.getBoundingClientRect(), b = before.get(c), dx = b[0] - r.left, dy = b[1] - r.top; c.style.transition = 'none'; c.style.transform = (dx || dy) ? 'translate(' + dx + 'px,' + dy + 'px)' : ''; });
+      void pool.offsetWidth;
+      cs.forEach(c => { c.style.transition = 'transform ' + dur + 'ms ' + (ease || 'cubic-bezier(.4,0,.2,1)'); c.style.transform = ''; });
+    };
+    const ROUNDS = 14, settle = 560, base = (total - settle) / ROUNDS; let ord = cards().map(c => c.dataset.team);
+    for (let r = 0; r < ROUNDS; r++) { let n; do { n = rnd(ord); } while (n.join() === ord.join()); ord = n; const dur = Math.round(base * (0.7 + r * 0.6 / (ROUNDS - 1))); apply(ord, dur); await sleepMs(base); }
+    apply(finalIds, settle - 30, 'cubic-bezier(.3,1.6,.4,1)'); await sleepMs(settle);
+    cards().forEach(c => { c.style.transition = ''; c.style.transform = ''; });
+  };
+  let shufBusy = false;
+  const shufKey = () => 'proColorShuf~' + dataYear;
+  window.shuffleTeamOrder = async function () {
+    if (currentMode !== 'admin' || shufBusy) return;
+    const pool = document.getElementById('team-pool'); if (!pool) return;
+    const L = combos(), started = L.some(c => drawn(c.k)) || (PRO.live && PRO.live.sh), did = (() => { try { return localStorage.getItem(shufKey()) === '1'; } catch (e) { return false; } })();
+    if (started || did) {
+      const why = L.some(c => drawn(c.k)) ? 'เริ่มจับสลากไปแล้ว' : 'สุ่มลำดับสีไปแล้ว';
+      if (!(await PRO.confirm('⚠️ ' + why + ' — ต้องการสุ่มลำดับสีใหม่อีกครั้งหรือไม่?\nลำดับที่แสดงบนจอใหญ่จะเปลี่ยนตามทันที', 'สุ่มใหม่'))) return;
+    }
+    shufBusy = true;
+    try {
+      if (!cur || !L.some(c => c.k === cur)) cur = (L.find(c => !drawn(c.k)) || L[0] || {}).k || '';
+      const ids = curOrder(), fin = ids.slice().sort(() => Math.random() - .5);
+      if (fin.join() === ids.join()) fin.reverse();
+      if (rmStep === 'draw') publish({ k: cur, d: 0, o: fin, sh: Date.now() });   // จอใหญ่เล่นแอนิเมชันเดียวกันและจบที่ลำดับเดียวกัน
+      try { localStorage.setItem(shufKey(), '1'); } catch (e) { /* ไม่กระทบ */ }
+      await PRO.shuffleAnim(pool, fin);
+    } finally { shufBusy = false; }
+  };
+  window.proRmShuffleColors = function () { window.shuffleTeamOrder(); };
   window.proRmSel = k => { clearTimeout(advTimer); cur = k; publish({ k: cur, d: 0 }); rmRender(); };
   window.proRmNav = d => { const L = combos(), i = L.findIndex(c => c.k === cur); if (!L.length) return; proRmSel(L[(i + d + L.length) % L.length].k); };
   window.proRmDraw = async function (again) {
@@ -6463,7 +6517,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   PRO.onRefresh(rmRender);
 
   // ---------- จอใหญ่ (ผู้ชม) ----------
-  let seen = null, animating = false, holdUntil = 0, pending = null, poll = null, shownK = null, firstSeen = true;
+  let seen = null, lastSh = 0, animating = false, holdUntil = 0, pending = null, poll = null, shownK = null, firstSeen = true;
   const bigLive = () => { const b = $('pro-big'); return b && b.style.display !== 'none' && PRO.bigSet() === 'live'; };
   function bracketSVG(d) {
     d = d || {};
@@ -6477,7 +6531,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const c = combos().find(x => x.k === k); if (!c) return '<div class="pro-empty">รอแอดมินเริ่มจับสลาก</div>';
     const used = {}; Object.keys(d || {}).forEach(s => { used[d[s]] = 1; });
     return '<div class="pro-lv"><div class="pro-lv-h">' + esc(nameOf(c)) + '</div><div class="pro-lv-row"><div class="pro-lv-pool"><h4>ทีมแข่งขัน</h4>'
-      + (ord && ord.length === teamIds.length ? ord : teamIds).map(t => '<div class="pro-lv-tc" data-team="' + t + '" style="background:' + teamData[t].color + ';color:' + PRO.onCol(teamData[t].color) + (used[t] ? ';opacity:.25;filter:grayscale(.6)' : '') + '"><span>' + esc(teamData[t].name) + '</span><i>🎲</i></div>').join('')
+      + (ord && ord.length === teamIds.length ? ord : teamIds).map(t => '<div class="pro-lv-tc" data-team="' + t + '" style="background:' + teamData[t].color + ';color:' + PRO.onCol(teamData[t].color) + (used[t] ? ';opacity:.25;filter:grayscale(.6)' : '') + '"><span>' + esc(teamData[t].name) + '</span></div>').join('')
       + '</div><div class="pro-lv-br">' + bracketSVG(d) + '</div></div></div>';
   }
   function show(S, animate) {
@@ -6497,6 +6551,12 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     if (S.phase === 'parade') { if (S.n !== (seen && seen.n)) { seen = S; try { proBigClose(); pdOpen(); startParadeWatch(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } } return; }
     if (seen && S.n === seen.n) return;
     if (animating || Date.now() < holdUntil) { pending = S; return; }
+    if (S.sh && S.sh !== lastSh) {   // สั่งสุ่มลำดับสี: เล่นแอนิเมชันสลับการ์ดบนจอใหญ่ (ถ้าเป็นคำสั่งใหม่เท่านั้น)
+      lastSh = S.sh; const fresh2 = Date.now() - (S.t || 0) < 20000 && !firstSeen, body = $('pro-big-body'), pool = body.querySelector('.pro-lv-pool');
+      seen = S;
+      if (fresh2 && pool && shownK === S.k) { animating = true; PRO.shuffleAnim(pool, S.o && S.o.length === teamIds.length ? S.o : teamIds).then(() => { animating = false; setTimeout(flushPending, 50); }); return; }
+      show(S, false); return;
+    }
     const fresh = Date.now() - (S.t || 0) < 20000 && !firstSeen;
     seen = S; show(S, S.d === 1 && fresh);
   }
@@ -6535,7 +6595,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     } catch (e) { /* ลองใหม่รอบถัดไป */ }
   }
   PRO.liveBigRender = function () {
-    if (!poll) { seen = null; pending = null; animating = false; holdUntil = 0; firstSeen = true; shownK = null; poll = setInterval(pull, 600); pullN = 0; }
+    if (!poll) { seen = null; pending = null; animating = false; holdUntil = 0; firstSeen = true; shownK = null; poll = setInterval(pull, 600); pullN = 0; lastSh = (PRO.live && PRO.live.sh) || 0; }
     const S = PRO.live; if (firstSeen && S) { handle(S); firstSeen = false; }
     if (!shownK && !S) $('pro-big-body').innerHTML = '<div id="pro-big-in"><div class="pro-empty">รอแอดมินเริ่มจับสลาก…</div></div>';
     pull();
@@ -6580,7 +6640,11 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const ys = (sheetYears || []).slice(); if (dataYear && ys.indexOf(dataYear) === -1) ys.push(dataYear); if (eventYear && ys.indexOf(eventYear) === -1) ys.push(eventYear); ys.sort().reverse();
     if (!lockYear || ys.indexOf(lockYear) === -1) lockYear = dataYear || eventYear || ys[0] || '';
     const L = (lastSheetData && lastSheetData['__lock__||~' + lockYear]) || {};
-    const row = (n, t, d) => '<div class="pro-logrow"><div><b>' + (L[n] === '1' ? '🔒 ' : '🔓 ') + t + '</b><div class="pro-muted">' + d + '</div></div><button class="pro-btn ' + (L[n] === '1' ? 'pro-btn-go' : '') + '" onclick="proToggleLock(\'' + n + '\',\'' + lockYear + '\').then(proAdmRender)">' + (L[n] === '1' ? 'ปลดล็อก' : 'ล็อก') + '</button></div>';
+    const LB = PRO.lockBusy, STEPS = ['ส่งคำสั่งไปเซิร์ฟเวอร์', 'ตรวจสอบกลับจากชีต', 'อัปเดตหน้าจอ'];
+    const prog = n => { if (!LB || LB.name !== n || LB.year !== lockYear) return ''; const pct = LB.err ? 100 : Math.round((LB.step / 3) * 100);
+      return '<div class="pro-lkprog' + (LB.err ? ' err' : LB.step >= 3 ? ' ok' : '') + '"><div class="pro-lkbar"><i style="width:' + pct + '%"></i></div><div class="pro-lksteps">' + STEPS.map((x, i) => '<span class="' + (LB.err ? '' : i < LB.step ? 'done' : i === LB.step ? 'cur' : '') + '">' + (i < LB.step && !LB.err ? '✔' : i === LB.step && !LB.err ? '⏳' : '○') + ' ' + x + '</span>').join('') + '</div>'
+        + '<div class="pro-lkmsg">' + (LB.err ? '❌ ไม่สำเร็จ: ' + LB.err : LB.step >= 3 ? '✅ ' + (LB.on ? 'ล็อก' : 'ปลดล็อก') + 'เรียบร้อย' + (LB.warn ? ' — ⚠️ ' + LB.warn : '') : '⏳ กำลัง' + (LB.on ? 'ล็อก' : 'ปลดล็อก') + ' (' + pct + '%) — กรุณารอจนเสร็จ อย่าปิดหน้านี้') + '</div></div>'; };
+    const row = (n, t, d) => '<div class="pro-logrow' + (LB && LB.name === n && LB.year === lockYear ? ' busy' : '') + '"><div><b>' + (L[n] === '1' ? '🔒 ' : '🔓 ') + t + '</b><div class="pro-muted">' + d + '</div></div><button class="pro-btn ' + (L[n] === '1' ? 'pro-btn-go' : '') + '" ' + (LB ? 'disabled' : '') + ' onclick="proToggleLock(\'' + n + '\',\'' + lockYear + '\').then(proAdmRender)">' + (LB && LB.name === n && LB.year === lockYear && !LB.err && LB.step < 3 ? '⏳ กำลังดำเนินการ' : L[n] === '1' ? 'ปลดล็อก' : 'ล็อก') + '</button>' + prog(n) + '</div>';
     return '<div class="pro-resbar"><label class="pro-lbl">เลือกปีที่จะล็อก <select onchange="proLockYear(this.value)">' + ys.map(y => '<option value="' + y + '"' + (y === lockYear ? ' selected' : '') + '>ปี ' + y + '</option>').join('') + '</select></label></div>'
       + '<div class="pro-muted">ล็อกเพื่อป้องกันการแก้ไขโดยไม่ตั้งใจ — ระบบฝั่งเซิร์ฟเวอร์ปฏิเสธการแก้ไขจริง แม้เปิดจากเครื่องอื่น (แอดมินยังแก้ไขการบันทึกผลได้)</div>'
       + row('draw', 'ข้อมูลการจับสลาก', 'ล็อกแล้วสุ่ม/ลาก/ล้าง/รีเซ็ตสายไม่ได้ (รวมการสุ่มอัตโนมัติ)')
