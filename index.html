@@ -6681,7 +6681,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const checkCount = () => { try { return runChecks().length; } catch (e) { return 0; } };
   function render() {
     const pg = $('adm-page'); if (!pg || pg.style.display === 'none') return;
-    const T = [['refs', '👥 บัญชีกรรมการ'], ['lock', '🔒 ล็อกข้อมูล'], ['rst', '🧹 รีเซ็ตข้อมูลปี'], ['log', '🕘 ประวัติ / ย้อนกลับ'], ['backup', '💾 สำรอง / กู้คืน'], ['check', '⚠️ ตรวจโปรแกรม' + (checkCount() ? ' (' + checkCount() + ')' : '')]];
+    const T = [['refs', '👥 บัญชีกรรมการ'], ['lock', '🔒 ล็อกข้อมูล'], ['rst', '🗑️ รีเซ็ตข้อมูลปี'], ['log', '🕘 ประวัติ / ย้อนกลับ'], ['backup', '💾 สำรอง / กู้คืน'], ['check', '⚠️ ตรวจโปรแกรม' + (checkCount() ? ' (' + checkCount() + ')' : '')]];
     $('adm-tabs').innerHTML = T.map(t => '<button class="pro-tab' + (tab === t[0] ? ' on' : '') + '" onclick="proAdmTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
     $('adm-body').innerHTML = '<div class="pro-card">' + ({ refs: refsHTML, lock: lockHTML, rst: rstHTML, log: logHTML, backup: backupHTML, check: checkHTML }[tab])() + '</div>';
   }
@@ -6697,7 +6697,9 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       if (!data || typeof data !== 'object' || data.error || data.ok === false) throw new Error('bad');
       const by = {}; Object.keys(data).forEach(k => { const m = /^__lock__\|\|~(\d{4})$/.exec(k); if (m) by[m[1]] = data[k] || {}; });
       const old = data['__lock__||']; if (old && Object.keys(old).length) by['(ไม่ระบุปี)'] = old;
-      PRO.lockLive = { at: new Date(), by: by, rows: Object.keys(data).length };
+      const cnt = {}; try { const ys = groupByYear(data); Object.keys(ys).forEach(y => { const n = Object.keys(ys[y]).filter(b => b.indexOf('__') !== 0 && Object.keys(ys[y][b] || {}).length).length; if (n) cnt[y] = n; }); } catch (e) { /* ข้าม */ }   // รวมข้อมูลเก่าที่ไม่มีปีกำกับเข้าปี 2569 เหมือนที่แอปใช้จริง
+      let legacy = 0; Object.keys(data).forEach(k => { if (k.indexOf('__') !== 0 && !/~\d{4}$/.test(k) && Object.keys(data[k] || {}).length) legacy++; });
+      PRO.lockLive = { at: new Date(), by: by, rows: Object.keys(data).length, cnt: cnt, legacy: legacy };
       if (lastSheetData) Object.keys(by).forEach(y => { if (/^\d{4}$/.test(y)) lastSheetData['__lock__||~' + y] = by[y]; });
     } catch (e) { PRO.lockLive = { err: true, at: new Date() }; }
     lockFetching = false; render();
@@ -6706,7 +6708,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   function lockHTML() {
     const ys = (sheetYears || []).slice(); if (dataYear && ys.indexOf(dataYear) === -1) ys.push(dataYear); if (eventYear && ys.indexOf(eventYear) === -1) ys.push(eventYear); ys.sort().reverse();
     if (!lockYear || ys.indexOf(lockYear) === -1) lockYear = dataYear || eventYear || ys[0] || '';
-    const LV = PRO.lockLive, L = (LV && LV.by && LV.by[lockYear]) || (lastSheetData && lastSheetData['__lock__||~' + lockYear]) || {};
+    const LV = PRO.lockLive, L = (LV && LV.by) ? (LV.by[lockYear] || {}) : ((lastSheetData && lastSheetData['__lock__||~' + lockYear]) || {});   // อ่านสดจากชีตแล้ว ใช้ค่าสดเท่านั้น ห้ามย้อนไปใช้ข้อมูลเก่าในเครื่อง
     const NM = { draw: 'จับสลาก', sched: 'โปรแกรม', refSports: 'กรรมการกีฬา', refAth: 'กรรมการกรีฑา' };
     const live = '<div class="pro-muted" style="margin:6px 0">' + (LV && LV.busy ? '⏳ กำลังอ่านสถานะล็อกสดจากชีต…' : LV && LV.err ? '⚠️ อ่านชีตไม่สำเร็จ — สถานะที่เห็นอาจเก่า ลองกดตรวจสอบอีกครั้ง' : LV && LV.by ? '✅ อ่านจากชีตเมื่อ ' + LV.at.toLocaleTimeString('th-TH') + ' — แถวล็อกที่มีอยู่จริง: ' + (Object.keys(LV.by).sort().map(y => 'ปี ' + y + ' = ' + (Object.keys(LV.by[y]).filter(n => LV.by[y][n] === '1').map(n => NM[n] || n).join(', ') || 'ไม่มี')).join(' · ') || 'ไม่มีแถวล็อกเลย') : 'ยังไม่ได้ตรวจจากชีต') + ' <button class="pro-btn" ' + (PRO.lockBusy ? 'disabled' : '') + ' onclick="proLockCheck()">🔄 ตรวจสอบจากชีต</button></div>';
     if (!LV && !lockFetching) setTimeout(() => { if (tab === 'lock' && !PRO.lockLive) proLockCheck(); }, 50);
@@ -6719,7 +6721,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const allRow = '<div class="pro-logrow' + (LB && LB.name === 'all' && LB.year === lockYear ? ' busy' : '') + '"><div><b>' + (allOn ? '🔒 ' : '🔓 ') + 'ทั้งหมดในปีนี้</b><div class="pro-muted">ล็อก/ปลดล็อกทั้ง 4 หมวดด้านล่างในครั้งเดียว</div></div><button class="pro-btn ' + (allOn ? 'pro-btn-go' : '') + '" ' + (LB ? 'disabled' : '') + ' onclick="proToggleLock(\'all\',\'' + lockYear + '\').then(proAdmRender)">' + (LB && LB.name === 'all' && LB.year === lockYear && !LB.err && LB.step < 3 ? '⏳ กำลังดำเนินการ' : allOn ? 'ปลดล็อกทั้งหมด' : 'ล็อกทั้งหมด') + '</button>' + prog('all') + '</div>';
     return '<div class="pro-resbar"><label class="pro-lbl">เลือกปีที่จะล็อก <select onchange="proLockYear(this.value)">' + ys.map(y => '<option value="' + y + '"' + (y === lockYear ? ' selected' : '') + '>ปี ' + y + '</option>').join('') + '</select></label></div>'
       + '<div class="pro-muted">ล็อกเพื่อป้องกันการแก้ไขโดยไม่ตั้งใจ — ระบบฝั่งเซิร์ฟเวอร์ปฏิเสธการแก้ไขจริง แม้เปิดจากเครื่องอื่น (แอดมินยังแก้ไขการบันทึกผลได้)</div>'
-      + (function () { const cnt = {}; Object.keys(lastSheetData || {}).forEach(k => { const m = /^([^|]*)\|[^|]*\|[^~]*~(\d{4})$/.exec(k); if (m && m[1].indexOf('__') !== 0 && Object.keys(lastSheetData[k] || {}).length) cnt[m[2]] = (cnt[m[2]] || 0) + 1; });
+      + (function () { if (LV && LV.cnt) return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(LV.cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + LV.cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '') + (y === '2569' && LV.legacy ? ' (รวมข้อมูลรุ่นเก่า ' + LV.legacy + ' ประเภท ที่ไม่มีปีกำกับ)' : '')).join(' · ') || 'ยังไม่มี') + '</div>';
+        const cnt = {}; Object.keys(lastSheetData || {}).forEach(k => { const m = /^([^|]*)\|[^|]*\|[^~]*~(\d{4})$/.exec(k); if (m && m[1].indexOf('__') !== 0 && Object.keys(lastSheetData[k] || {}).length) cnt[m[2]] = (cnt[m[2]] || 0) + 1; });
         return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '')).join(' · ') || 'ยังไม่มี') + '</div>'; })()
       + live
       + allRow
@@ -6736,7 +6739,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     return '<div class="pro-resbar"><label class="pro-lbl">เลือกปีที่จะรีเซ็ต <select onchange="proRstYear(this.value)">' + ys.map(y => '<option value="' + y + '"' + (y === rstYear ? ' selected' : '') + '>ปี ' + y + '</option>').join('') + '</select></label></div>'
       + '<div class="pro-warn">⚠️ ลบข้อมูล<b>ทั้งหมดของปี ' + (rstYear || '—') + '</b>: ผลการจับสลาก/สายการแข่งขัน ผลกีฬา ผลกรีฑา โปรแกรมการแข่งขัน ลำดับขบวนพาเหรดและอัฒจันทร์ และสถานะล็อกของปีนั้น</div>'
       + '<div class="pro-muted">ไม่กระทบปีอื่น • ไม่ลบบัญชีกรรมการ ประกาศ และทำเนียบแชมป์ • ระบบสำรองข้อมูลอัตโนมัติก่อนลบ (กู้คืนได้ที่แท็บ "สำรอง / กู้คืน") • ถ้าปีนั้นมีการล็อกอยู่ ให้ปลดล็อกก่อน</div>'
-      + '<div class="pro-center" style="margin-top:14px"><button class="pro-btn pro-btn-danger" style="background:#dc2626;color:#fff" onclick="proResetYear(\'' + rstYear + '\')">🧹 รีเซ็ตข้อมูลปี ' + (rstYear || '—') + '</button></div>';
+      + '<div class="pro-center" style="margin-top:14px"><button class="pro-btn pro-btn-danger" style="background:#dc2626;color:#fff" onclick="proResetYear(\'' + rstYear + '\')">🗑️ รีเซ็ตข้อมูลปี ' + (rstYear || '—') + '</button></div>';
   }
   window.proResetYear = async function (y) {
     if (currentMode !== 'admin' || !y) return;
@@ -6746,7 +6749,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const j = await PRO.send({ action: 'resetYear', year: y }); lastSheetWriteAt = Date.now();
     if (!j || !j.ok) { PRO.toast('❌ ' + PRO.errText(j && j.error), 'err'); return; }
     try { Object.keys(localStorage).filter(k => k.slice(-5) === '~' + y).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ไม่กระทบ */ }
-    PRO.toast('🧹 รีเซ็ตข้อมูลปี ' + y + ' แล้ว (ลบ ' + j.deleted + ' แถว)'); setTimeout(() => location.reload(), 1200);
+    PRO.toast('🗑️ รีเซ็ตข้อมูลปี ' + y + ' แล้ว (ลบ ' + j.deleted + ' แถว)'); setTimeout(() => location.reload(), 1200);
   };
   window.proAdmRender = () => render();
   // ---------- บัญชีกรรมการ ----------
@@ -6792,13 +6795,13 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   };
 
   // ---------- ประวัติ / ย้อนกลับ ----------
-  const ACT = { save: '✏️ บันทึกสาย', resetOne: '🧹 รีเซ็ตสาย', resetAll: '💥 รีเซ็ตทั้งหมด', result: '📝 บันทึกผล', undo: '↩ ย้อนกลับ', annPost: '📢 ประกาศ', annDelete: '🗑 ถอนประกาศ', refUpsert: '👥 บัญชีกรรมการ', refDelete: '👥 ลบบัญชี', restoreAll: '♻️ กู้คืน', restoreBackup: '♻️ กู้คืน' };
+  const ACT = { save: '✏️ บันทึกสาย', resetOne: '🗑️ รีเซ็ตสาย', resetAll: '💥 รีเซ็ตทั้งหมด', result: '📝 บันทึกผล', undo: '↩ ย้อนกลับ', annPost: '📢 ประกาศ', annDelete: '🗑 ถอนประกาศ', refUpsert: '👥 บัญชีกรรมการ', refDelete: '👥 ลบบัญชี', restoreAll: '♻️ กู้คืน', restoreBackup: '♻️ กู้คืน' };
   function logHTML() {
     if (logRows === null) return '<div class="pro-empty pro-empty-s">กำลังโหลด...</div>';
     const items = [], seen = {};
     logRows.forEach(e => { if (e.batch && e.action === 'resetOne') { if (seen[e.batch]) { seen[e.batch].list.push(e); return; } const g = { group: true, batch: e.batch, list: [e], time: e.time, who: e.who }; seen[e.batch] = g; items.push(g); } else items.push(e); });
     return '<div class="pro-center"><button class="pro-btn" onclick="proAdmTab(\'log\')">🔄 รีเฟรช</button></div><div class="pro-muted">แสดง 200 รายการล่าสุด • ย้อนกลับได้เฉพาะการแก้สาย/ผลการแข่งขัน (ข้อมูลที่ถูกย้อนกลับแล้วจะเป็นสีจาง)</div>'
-      + (items.length ? items.map(e => e.group ? '<div class="pro-logrow"><div><b>🧹 รีเซ็ตข้อมูลทั้งปี (' + e.list.length + ' สาย)</b><div class="pro-muted">' + esc(PRO.thDate(e.time)) + ' • ' + esc(e.who) + '</div></div><button class="pro-btn pro-btn-s" onclick="proUndoGroup(\'' + esc(e.batch) + '\')"' + (e.list.some(x => x.undoable) ? '' : ' disabled') + '>↩ ย้อนกลับทั้งชุด</button></div>'
+      + (items.length ? items.map(e => e.group ? '<div class="pro-logrow"><div><b>🗑️ รีเซ็ตข้อมูลทั้งปี (' + e.list.length + ' สาย)</b><div class="pro-muted">' + esc(PRO.thDate(e.time)) + ' • ' + esc(e.who) + '</div></div><button class="pro-btn pro-btn-s" onclick="proUndoGroup(\'' + esc(e.batch) + '\')"' + (e.list.some(x => x.undoable) ? '' : ' disabled') + '>↩ ย้อนกลับทั้งชุด</button></div>'
         : '<div class="pro-logrow' + (e.undone ? ' off' : '') + '"><div><b>' + (ACT[e.action] || esc(e.action)) + '</b> ' + esc(e.summary) + '<div class="pro-muted">' + esc(PRO.thDate(e.time)) + ' • ' + esc(e.who) + (e.undone ? ' • ย้อนกลับแล้ว' : '') + '</div></div>' + (e.undoable ? '<button class="pro-btn pro-btn-s" onclick="proUndo(\'' + esc(e.id) + '\')">↩ ย้อนกลับ</button>' : '') + '</div>').join('') : '<div class="pro-empty pro-empty-s">ยังไม่มีประวัติ</div>');
   }
   async function afterUndo() { PRO.resetAdminSig(); await PRO.adminPoll(); await load(); }
