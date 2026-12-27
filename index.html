@@ -4102,6 +4102,8 @@ html.pro-lvparade #parade-page>.no-print{display:none!important}html.pro-lvparad
 .pro-rm-done{border-radius:14px;padding:14px;font-size:clamp(20px,5vw,30px);font-weight:700;margin:6px 0}.pro-rm-done small{font-weight:400;font-size:.6em;opacity:.9}
 .pro-mc-ic{width:44px;height:44px;object-fit:contain;flex:none;margin:-4px 2px -4px 0}#pro-big .pro-mc-ic{width:72px;height:72px;margin:-10px 6px -10px 0}.pro-mc-top{align-items:center}
 #pro-big .pro-mc-ic{width:60px;height:60px;margin:-2px 6px -8px 0}.pro-mc-ic{mix-blend-mode:multiply}
+
+html.pro-tkhide #pro-ticker{display:none!important}html.pro-tkhide.pro-tk body{padding-top:1rem!important}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -5417,7 +5419,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 18:57'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 19:04'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5524,6 +5526,12 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     if (big && bigOpen) fillTicker(big, list); else if (big) { big.style.display = 'none'; big.innerHTML = ''; }
   }
   PRO.renderTicker = renderTicker;
+  // ซ่อนแถบประกาศในหน้าเลือกโหมด/PIN และหน้าปก(เลือกธีม) — หน้าอื่นยังแสดงตามเดิม
+  function tkPageHide() {
+    const vis = id => { const e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
+    document.documentElement.classList.toggle('pro-tkhide', vis('mode-screen') || vis('cover-screen'));
+  }
+  tkPageHide(); setInterval(tkPageHide, 400);
   window.addEventListener('resize', () => { tkSig = ''; renderTicker(); });
   window.proTickerClick = function () {
     const list = activeAnns(); if (!list.length) return;
