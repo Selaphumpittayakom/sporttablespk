@@ -4166,6 +4166,14 @@ html.pro-tkhide #pro-ticker{display:none!important}html.pro-tkhide.pro-tk body{p
   #mode-title-text{white-space:nowrap}
 }
 @media (max-width:519px){#mode-screen > .bg-white.rounded-2xl{padding:36px 20px !important}}
+.pro-ath-queue{position:relative;scroll-behavior:auto}
+.pro-vsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.pro-vcol h4{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#e0f2fe;color:#075985;font-weight:700;text-align:center}
+.pro-vcol:nth-child(2) h4{background:#fce7f3;color:#9d174d}
+.pro-vcol .pro-mc{margin-bottom:10px}
+.pro-courts2{grid-template-columns:1fr 1fr}
+.pro-cbtn.pro-cgo{padding:0 16px;min-width:120px}
+@media(max-width:760px){.pro-vsplit{grid-template-columns:1fr}.pro-courts2{grid-template-columns:1fr 1fr}}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -5482,7 +5490,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
   PRO.champIcon = 'trophy';   // 'trophy' = ถ้วยทอง | 'crown' = มงกุฎ
-  PRO.BUILD = '27/12 23:25'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 23:52'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5630,11 +5638,14 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     return { sport, g, l, p, id: g + '|' + l + '|' + p, A, B, win, fin: !!win, sc, round: ROUND(p), key: sport + '|' + g + '|' + l, label: sport + ' ' + (g === 'ชาย-หญิง' ? '' : g + ' ') + l };
   };
   const dt = (date, t) => (date && t ? new Date(date + 'T' + t + ':00') : null);
-  PRO.QUEUE_DEF = { 'บาสเกตบอล': 2, 'เปตอง': 4 };   // ค่าเริ่มต้นจำนวนสนาม (กรรมการปรับได้ 1-4)
-  PRO.COURT_MAX = { 'บาสเกตบอล': 2, 'เปตอง': 4 };   // จำนวนสนามสูงสุดที่มีจริงของแต่ละกีฬา
-  PRO.courtN = sp => Math.max(1, Math.min(PRO.COURT_MAX[sp] || 4, parseInt((PRO.courts || {})['n|' + sp], 10) || PRO.QUEUE_DEF[sp] || 1));
+  // สนามแข่งของทุกกีฬา: max = จำนวนสนามสูงสุดที่มีจริง • def = ค่าเริ่มต้น • fixed = วอลเลย์บอล สนาม 1 = ชาย สนาม 2 = หญิง (ตายตัว)
+  PRO.COURT_CFG = { 'ฟุตบอล': { max: 1, def: 1 }, 'ฟุตซอล': { max: 1, def: 1 }, 'วอลเลย์บอล': { max: 2, def: 2, fixed: true }, 'บาสเกตบอล': { max: 2, def: 2 }, 'ตะกร้อ': { max: 2, def: 2 }, 'เปตอง': { max: 4, def: 4 }, 'อีสปอร์ต (ROV)': { max: 1, def: 1 } };
+  PRO.courtMax = sp => (PRO.COURT_CFG[sp] || { max: 1 }).max;
+  PRO.courtN = sp => { const c = PRO.COURT_CFG[sp]; if (!c) return 1; if (c.fixed || c.max === 1) return c.max; return Math.max(1, Math.min(c.max, parseInt((PRO.courts || {})['n|' + sp], 10) || c.def)); };
+  PRO.fixedCourt = m => (PRO.COURT_CFG[m.sport] || {}).fixed ? (m.g === 'ชาย' ? 1 : 2) : 0;
   PRO.courtKey = m => 'c|' + m.sport + '|' + m.id;
   PRO.courtOf = m => { if (m.fin) return 0; const c = parseInt((PRO.courts || {})[PRO.courtKey(m)], 10); return c >= 1 && c <= PRO.courtN(m.sport) ? c : 0; };
+  PRO.courtLabel = (sp, c) => PRO.courtMax(sp) === 1 ? '' : 'สนามที่ ' + c + ((PRO.COURT_CFG[sp] || {}).fixed ? (c === 1 ? ' (ชาย)' : ' (หญิง)') : '');
   PRO.allMatches = function () {
     const out = [];
     MASTER_SPORTS.forEach(sp => {
@@ -5647,12 +5658,15 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
         m.status = PRO.statusOf(m); m.pos = r.pos;
         out.push(m);
       });
-      // บาส/เปตอง: กรรมการเลือกจำนวนสนาม (1-4) และจัดคู่ลงสนามเอง
-      // คู่ที่ถูกจัดลงสนามและยังไม่จบ = กำลังแข่ง • N คู่ถัดไปตามลำดับตาราง (N = จำนวนสนามที่ใช้) = ถัดไป
-      if (PRO.QUEUE_DEF[sp]) {
+      // ทุกกีฬา: กรรมการจัดคู่ลงสนามเอง (บาส/ตะกร้อ/เปตอง เลือกจำนวนสนามได้) — คู่ที่ลงสนามแล้วและยังไม่จบ = กำลังแข่ง
+      // ถัดไป = เท่าจำนวนคู่ที่กำลังแข่งจริง (ถ้ายังไม่มีคู่ลงสนามเลย ใช้จำนวนสนามที่ตั้งไว้) • วอลเลย์บอล = สนามละ 1 คู่ตามประเภท
+      const cc = PRO.COURT_CFG[sp];
+      if (cc) {
         const N = PRO.courtN(sp), mine = out.filter(m => m.sport === sp);
-        mine.forEach(m => { m.queue = true; const c = PRO.courtOf(m); if (m.fin) { m.status = 'done'; } else if (c && m.A && m.B) { m.status = 'live'; m.court = c; m.courtName = 'สนามที่ ' + c; } else m.status = 'tbd'; });
-        mine.filter(m => !m.fin && m.A && m.B && !PRO.courtOf(m)).sort((a, b) => a.pos - b.pos).slice(0, mine.filter(m => m.status === 'live').length || N).forEach(m => { m.status = 'next'; });   // ถัดไป = เท่าจำนวนคู่ที่กำลังแข่งจริง (ถ้ายังไม่มีคู่ลงสนามเลย ใช้จำนวนสนามที่ตั้งไว้)
+        mine.forEach(m => { m.queue = true; const c = PRO.courtOf(m); if (m.fin) { m.status = 'done'; } else if (c && m.A && m.B) { m.status = 'live'; m.court = c; m.courtName = PRO.courtLabel(sp, c); } else m.status = 'tbd'; });
+        const free = mine.filter(m => !m.fin && m.A && m.B && !PRO.courtOf(m)).sort((a, b) => a.pos - b.pos);
+        if (cc.fixed) [1, 2].forEach(c => { const f = free.find(m => PRO.fixedCourt(m) === c); if (f) f.status = 'next'; });
+        else free.slice(0, mine.filter(m => m.status === 'live').length || N).forEach(m => { m.status = 'next'; });
       }
     });
     return out;
@@ -6168,27 +6182,39 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       + '<div class="pro-mc-bot">' + (PRO.timeText(m) ? '🕘 ' + esc(PRO.timeText(m)) : '') + (m.courtName ? ' • 📍 ' + esc(m.courtName) : '') + '</div></div>';
   }
   // ---------- สนามบาส/เปตอง: เลือกจำนวนสนาม + จัดคู่ลงสนาม ----------
-  const isQueue = sp => !!PRO.QUEUE_DEF[sp];
+  const isQueue = sp => !!PRO.COURT_CFG[sp];
+  const isFixed = sp => !!(PRO.COURT_CFG[sp] || {}).fixed;
   function courtPick(m) {
     if (!isQueue(m.sport) || m.fin || !(m.A && m.B)) return '';
-    const N = PRO.courtN(m.sport), mine = PRO.allMatches().filter(x => x.sport === m.sport && !x.fin), k = dkey(m), cur = PRO.courtOf(m);
+    const N = PRO.courtN(m.sport), mine = PRO.allMatches().filter(x => x.sport === m.sport && !x.fin), k = dkey(m), cur = PRO.courtOf(m), fx = PRO.fixedCourt(m);
+    const busyBy = c => mine.find(x => dkey(x) !== k && PRO.courtOf(x) === c);
+    if (fx) {   // วอลเลย์บอล: สนามตายตัวตามประเภท มีปุ่มเดียว
+      const other = busyBy(fx);
+      return '<div class="pro-cpick"><span>' + (cur ? '📍 กำลังแข่งที่สนาม ' + fx + ' <small>(กดอีกครั้งเพื่อยกเลิก)</small>' : (other ? '⏳ สนาม ' + fx + ' ยังมีคู่แข่งอยู่' : '▶ ให้คู่นี้ลงแข่ง')) + '</span><div class="pro-cbtns"><button class="pro-cbtn pro-cgo' + (cur ? ' on' : '') + (other ? ' busy' : '') + '"' + (other ? ' disabled' : '') + ' onclick="proCourtSet(\'' + esc(k) + '\',' + (cur ? 0 : fx) + ')">' + (cur ? '✔ กำลังแข่ง' : (other ? '🔒' : '▶ ลงสนาม')) + '</button></div></div>';
+    }
     let b = '';
     for (let c = 1; c <= N; c++) {
-      const other = mine.find(x => x !== m && PRO.courtOf(x) === c);
-      b += '<button class="pro-cbtn' + (cur === c ? ' on' : '') + (other ? ' busy' : '') + '"' + (other ? ' disabled title="สนามนี้ยังมีคู่แข่งอยู่"' : '') + ' onclick="proCourtSet(\'' + esc(k) + '\',' + (cur === c ? 0 : c) + ')">' + (other ? '🔒 ' : '') + c + '</button>';
+      const other = busyBy(c);
+      b += '<button class="pro-cbtn' + (cur === c ? ' on' : '') + (other ? ' busy' : '') + (N === 1 ? ' pro-cgo' : '') + '"' + (other ? ' disabled title="สนามนี้ยังมีคู่แข่งอยู่"' : '') + ' onclick="proCourtSet(\'' + esc(k) + '\',' + (cur === c ? 0 : c) + ')">' + (other ? '🔒 ' : '') + (N === 1 ? (cur ? '✔ กำลังแข่ง' : (other ? 'สนามไม่ว่าง' : '▶ ลงสนาม')) : c) + '</button>';
     }
-    return '<div class="pro-cpick"><span>' + (cur ? '📍 กำลังแข่งที่สนาม ' + cur + ' <small>(กดเลขเดิมเพื่อยกเลิก)</small>' : '▶ เลือกสนามให้คู่นี้ลงแข่ง') + '</span><div class="pro-cbtns">' + b + '</div></div>';
+    return '<div class="pro-cpick"><span>' + (cur ? '📍 กำลังแข่ง' + (N > 1 ? 'ที่สนาม ' + cur : '') + ' <small>(กดอีกครั้งเพื่อยกเลิก)</small>' : (N > 1 ? '▶ เลือกสนามให้คู่นี้ลงแข่ง' : '▶ ให้คู่นี้ลงแข่ง')) + '</span><div class="pro-cbtns">' + b + '</div></div>';
   }
   function courtPanel(sp, all) {
-    const N = PRO.courtN(sp), mine = all.filter(x => !x.fin);
+    const N = PRO.courtN(sp), mine = all.filter(x => !x.fin), mx = PRO.courtMax(sp);
     let cells = '';
     for (let c = 1; c <= N; c++) {
-      const m = mine.find(x => PRO.courtOf(x) === c);
-      cells += '<div class="pro-court' + (m ? ' busy' : '') + '"><b>สนามที่ ' + c + '</b>' + (m ? '<div class="pro-court-t">' + chip(m.A) + ' <i>vs</i> ' + chip(m.B) + '</div><div class="pro-muted">กำลังแข่ง • บันทึกผลแล้วสนามจะว่างเอง</div>' : '<div class="pro-court-t pro-muted">ว่าง — เลือกคู่ลงสนามจากรายการด้านล่าง</div>') + '</div>';
+      const m = mine.find(x => PRO.courtOf(x) === c), nm = mx === 1 ? 'สนามแข่ง' : PRO.courtLabel(sp, c);
+      cells += '<div class="pro-court' + (m ? ' busy' : '') + '"><b>' + esc(nm) + '</b>' + (m ? '<div class="pro-court-t">' + chip(m.A) + ' <i>vs</i> ' + chip(m.B) + '</div><div class="pro-muted">กำลังแข่ง • บันทึกผลแล้วสนามจะว่างเอง</div>' : '<div class="pro-court-t pro-muted">ว่าง — เลือกคู่ลงแข่งจากรายการด้านล่าง</div>') + '</div>';
     }
-    return '<div class="pro-courtbar"><div class="pro-courtbar-h"><b>🏟 สนามที่ใช้แข่งตอนนี้</b><span class="pro-seg pro-segn">' + [1, 2, 3, 4].slice(0, PRO.COURT_MAX[sp] || 4).map(n => '<button class="' + (n === N ? 'on' : '') + '" onclick="proCourtN(' + n + ')">' + n + '</button>').join('') + '</span><span class="pro-muted">สนาม (จอใหญ่จะแสดงเฉพาะคู่ที่ลงสนามแล้ว)</span></div><div class="pro-courts">' + cells + '</div></div>';
+    const sel = (mx > 1 && !isFixed(sp)) ? '<span class="pro-seg pro-segn">' + [1, 2, 3, 4].slice(0, mx).map(n => '<button class="' + (n === N ? 'on' : '') + '" onclick="proCourtN(' + n + ')">' + n + '</button>').join('') + '</span><span class="pro-muted">สนาม</span>' : '';
+    return '<div class="pro-courtbar"><div class="pro-courtbar-h"><b>🏟 ' + (mx === 1 ? 'คู่ที่กำลังแข่ง' : 'สนามที่ใช้แข่งตอนนี้') + '</b>' + sel + '<span class="pro-muted">(จอใหญ่จะแสดงเฉพาะคู่ที่ลงแข่งแล้ว)</span></div><div class="pro-courts' + (isFixed(sp) ? ' pro-courts2' : '') + '">' + cells + '</div></div>';
   }
   let courtQ = Promise.resolve();
+  // วอลเลย์บอล: แบ่งซ้าย = สนาม 1 (ชาย) / ขวา = สนาม 2 (หญิง) ให้ตรงกับสนามที่แข่งจริง
+  function vSplit(list) {
+    const col = c => '<div class="pro-vcol"><h4>' + esc(PRO.courtLabel(resSport, c)) + '</h4>' + (list.filter(m => PRO.fixedCourt(m) === c).map(cardHTML).join('') || '<div class="pro-empty">ไม่มีรายการ</div>') + '</div>';
+    return '<div class="pro-vsplit">' + col(1) + col(2) + '</div>';
+  }
   async function courtDo(sp, body, mutate) {
     if (!isAdmin() && dataYear !== eventYear) { PRO.toast('ปีนี้ไม่ใช่ปีปัจจุบัน แก้ไม่ได้', 'err'); return; }
     const snap = Object.assign({}, PRO.courts); mutate(PRO.courts); PRO.courtTouch = Date.now(); render(); PRO.refresh();
@@ -6202,7 +6228,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   }
   window.proCourtN = function (n) {
     const sp = resSport; if (!isQueue(sp) || n === PRO.courtN(sp)) return;
-    if (n > (PRO.COURT_MAX[sp] || 4)) return;
+    if (n > PRO.courtMax(sp)) return;
     const busy = PRO.allMatches().filter(m => m.sport === sp && !m.fin && PRO.courtOf(m) > n);
     if (busy.length) { PRO.toast('ลดเหลือ ' + n + ' สนามไม่ได้ — สนามที่ ' + PRO.courtOf(busy[0]) + ' ยังมีคู่แข่งอยู่', 'err'); return; }
     return courtDo(sp, { op: 'setN', n: n }, c => { c['n|' + sp] = String(n); });
@@ -6210,7 +6236,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   window.proCourtSet = function (k, court) {
     const m = byKey(k); if (!m) return; const mk = PRO.courtKey(m);
     if (court) {
-      const other = PRO.allMatches().find(x => x.sport === m.sport && x !== m && !x.fin && PRO.courtOf(x) === court);
+      const other = PRO.allMatches().find(x => x.sport === m.sport && dkey(x) !== dkey(m) && !x.fin && PRO.courtOf(x) === court);
       if (other) { PRO.toast('สนามที่ ' + court + ' ยังมีคู่แข่งอยู่ — บันทึกผลคู่นั้นก่อน', 'err'); return; }
     }
     return courtDo(m.sport, court ? { op: 'assign', gender: m.g, level: m.l, pos: m.p, court: court } : { op: 'release', gender: m.g, level: m.l, pos: m.p }, c => { if (court) c[mk] = String(court); else delete c[mk]; });
@@ -6237,7 +6263,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const cpanel = isQueue(resSport) ? courtPanel(resSport, all) : '';
     PRO.setHTMLKeep(body, warnYear + lockMsg + (isQueue(resSport) ? PRO.srvWarnHTML() : '') + '<fieldset class="pro-fs"' + (lockMsg ? ' disabled' : '') + '><div class="pro-resbar"><label class="pro-lbl">กีฬา <select onchange="proResSport(this.value)">' + sports.map(sp => '<option' + (sp === resSport ? ' selected' : '') + '>' + esc(sp) + '</option>').join('') + '</select></label>'
       + '<div class="pro-seg">' + [['todo', 'รอบันทึกผล (' + cnt.todo + ')'], ['all', 'ทั้งหมด (' + cnt.all + ')'], ['done', 'บันทึกแล้ว (' + cnt.done + ')']].map(f => '<button class="' + (filter === f[0] ? 'on' : '') + '" onclick="proResFilter(\'' + f[0] + '\')">' + f[1] + '</button>').join('') + '</div></div>'
-      + cpanel + (list.length ? '<div class="pro-grid">' + list.map(cardHTML).join('') + '</div>' : '<div class="pro-empty">' + (!hasDraw ? 'ยังไม่มีการจับสลากของกีฬานี้' : (filter === 'todo' ? '🎉 ไม่มีคู่ที่รอบันทึกผล' : 'ไม่มีรายการ')) + '</div>') + '</fieldset>');
+      + cpanel + (list.length ? (isFixed(resSport) ? vSplit(list) : '<div class="pro-grid">' + list.map(cardHTML).join('') + '</div>') : '<div class="pro-empty">' + (!hasDraw ? 'ยังไม่มีการจับสลากของกีฬานี้' : (filter === 'todo' ? '🎉 ไม่มีคู่ที่รอบันทึกผล' : 'ไม่มีรายการ')) + '</div>') + '</fieldset>');
   }
   document.addEventListener('focusout', () => { if (pendingRender) setTimeout(() => { if (!$('res-body').contains(document.activeElement)) { pendingRender = false; render(); } }, 50); });
   PRO.onRefresh(render);
@@ -6291,7 +6317,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   };
   function applyLocalResult(m, slot, win, clear, sk, val) {
     const d = Object.assign({}, savedDraws[m.key] || {}); clear.forEach(s => delete d[s]); d[slot] = win; savedDraws[m.key] = d;
-    PRO.scores[sk] = val; if (PRO.QUEUE_DEF[m.sport]) delete PRO.courts[PRO.courtKey(m)];
+    PRO.scores[sk] = val; if (PRO.COURT_CFG[m.sport]) delete PRO.courts[PRO.courtKey(m)];
     if (lastSheetData) {
       lastSheetData[m.key + '~' + dataYear] = Object.assign({}, d);
       const sc = lastSheetData['__scores__||~' + dataYear] = Object.assign({}, lastSheetData['__scores__||~' + dataYear] || {}); sc[sk] = val;
@@ -6483,6 +6509,9 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     else if (!ev) h += '<div class="pro-empty">🎉 ไม่มีรายการที่รอจุดนี้แล้ว — เลือกรายการด้านบนเพื่อดู/แก้ไขข้อมูลที่บันทึกไว้</div>';
     else h += '<fieldset class="pro-fs"' + (locked ? ' disabled' : '') + '>' + ({ checkin: pCheckin, start: pStart, finish: pFinish, award: pAward }[stn.k])(ev, getSt(ev.id), stn) + '</fieldset>';
     PRO.setHTMLKeep(body, h);
+    // รายการที่เลือกอยู่ต้องอยู่กลางแถบเสมอ (แถบเลื่อนข้างได้)
+    const q = body.querySelector('.pro-ath-queue'), on = q && q.querySelector('.pro-aq.on');
+    if (q && on) { const pad = Math.max(0, (q.clientWidth - on.offsetWidth) / 2) + 'px'; q.style.paddingLeft = q.style.paddingRight = pad; q.scrollLeft = on.offsetLeft - (q.clientWidth - on.offsetWidth) / 2; }   // เว้นขอบสองข้างให้รายการแรก/สุดท้ายก็อยู่กลางได้
   };
   function athTabs() {
     const p = myPost(); let h = '';
