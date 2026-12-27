@@ -6447,6 +6447,15 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   };
   window.proRmRedo = async function () { if (!(await PRO.confirm('สุ่มประเภทนี้ใหม่? ผลเดิมจะถูกแทนที่', 'สุ่มใหม่'))) return; window.proRmDraw(true); };
   window.proRmParade = function () { clearTimeout(advTimer); rmStep = 'draw'; window.proRmStep('parade'); };
+  // รีเซ็ตสายจากหน้าจับสลาก (ทั้งหมด/เฉพาะประเภท) → รีโมทและจอใหญ่ต้องรีเซ็ตตามทันที
+  PRO.liveReset = function () {
+    clearTimeout(advTimer); busy = false;
+    if (currentMode !== 'admin') return;
+    const L = combos(); if (!cur || !L.some(c => c.k === cur)) cur = (L.find(c => !drawn(c.k)) || L[0] || {}).k || '';
+    if (rmStep === 'draw') publish({ k: cur, d: 0, r: {} });
+    rmRender();
+  };
+  ['executeReset', 'resetPage'].forEach(fn => { const o = window[fn]; if (typeof o === 'function') window[fn] = function () { const r = o.apply(this, arguments); try { PRO.liveReset(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } return r; }; });
   PRO.onRefresh(rmRender);
 
   // ---------- จอใหญ่ (ผู้ชม) ----------
@@ -6514,7 +6523,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       if (full) {
         const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json(), cur2 = groupByYear(data)[dataYear] || {};
         if (!liveFast) S = parseLive(cur2[LIVE_KEY]);
-        Object.keys(cur2).forEach(k => { if (k.indexOf('__') !== 0 && !drawn(k)) { const c = sanitizeSlots(cur2[k]); if (Object.keys(c).length) savedDraws[k] = c; } });
+        Object.keys(savedDraws).forEach(k => delete savedDraws[k]);   // ให้ตรงกับชีตเสมอ (ถ้าแอดมินรีเซ็ต ผลเก่าต้องหายไปด้วย)
+        Object.keys(cur2).forEach(k => { if (k.indexOf('__') !== 0) { const c = sanitizeSlots(cur2[k]); if (Object.keys(c).length) savedDraws[k] = c; } });
       }
       if (S) { if (!PRO.live || S.n >= PRO.live.n) PRO.live = S; handle(S); } else if (firstSeen) $('pro-big-body').innerHTML = '<div id="pro-big-in"><div class="pro-empty">รอแอดมินเริ่มจับสลาก…</div></div>';
       firstSeen = false;
