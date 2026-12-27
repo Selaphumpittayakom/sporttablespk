@@ -3521,7 +3521,7 @@ fetchSettingsOnly();
   }
   function resetAll() {
     if (!isAdmin() || busy) return;
-    if (hasData() && !confirm('ล้างผลการจับสลากขบวนพาเหรดและอัฒจันทร์เชียร์ทั้งหมดและเริ่มใหม่ ใช่หรือไม่?')) return;
+    if (hasData() && !confirm('ล้างเฉพาะผลจับสลาก "ลำดับขบวนพาเหรดและอัฒจันทร์เชียร์" แล้วเริ่มใหม่ ใช่หรือไม่?\n(ผลจับสลากสายกีฬา ผลการแข่งขัน และการล็อก จะไม่ถูกแตะต้อง)')) return;
     manual = false; selK = -1; st = { turn: [], secret: Array(6).fill(null), picked: 0, revealed: 0 }; save(); syncView(-1);
   }
 
@@ -6376,28 +6376,31 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       if (sl && !n) { n = document.createElement('div'); n.className = 'pro-schedlock no-print'; p.insertBefore(n, p.firstChild); }
       if (n) { n.style.display = sl ? '' : 'none'; n.innerHTML = '🔒 โปรแกรมการแข่งขันถูกล็อกแล้ว — แก้ไขไม่ได้' + (sl && adm ? ' <a href="#" onclick="proAdmOpen();proAdmTab(\'lock\');return false">จัดการล็อก</a>' : ''); } });
   };
-  const LNAME = { draw: 'ข้อมูลการจับสลาก', refSports: 'การบันทึกผลของกรรมการกีฬา', refAth: 'การบันทึกผลของกรรมการกรีฑา', sched: 'โปรแกรมการแข่งขัน' };
+  const LNAME = { draw: 'ข้อมูลการจับสลาก', refSports: 'การบันทึกผลของกรรมการกีฬา', refAth: 'การบันทึกผลของกรรมการกรีฑา', sched: 'โปรแกรมการแข่งขัน', all: 'ข้อมูลทั้งหมด (จับสลาก โปรแกรม กรรมการกีฬา กรรมการกรีฑา)' };
+  const LALL = ['draw', 'refSports', 'refAth', 'sched'];
   window.proToggleLock = async function (name, year) {
     if (currentMode !== 'admin') return;
     year = year || dataYear; if (!year) { PRO.toast('ยังไม่ได้เลือกปี', 'err'); return; }
-    const lk0 = (lastSheetData && lastSheetData['__lock__||~' + year]) || {}, on = lk0[name] !== '1';
+    const lk0 = (lastSheetData && lastSheetData['__lock__||~' + year]) || {}, on = name === 'all' ? !LALL.every(n => lk0[n] === '1') : lk0[name] !== '1';
     if (!(await PRO.confirm((on ? 'ล็อก' : 'ปลดล็อก') + LNAME[name] + ' ปี ' + year + '?' + (on ? '\nล็อกแล้วจะแก้ไขไม่ได้เลยจนกว่าจะปลดล็อก' : ''), on ? 'ล็อก' : 'ปลดล็อก'))) return;
     if (PRO.lockBusy) return;
     const B = PRO.lockBusy = { name: name, year: year, on: on, step: 0, err: '' }, R = () => { if (window.proAdmRender) proAdmRender(); };
     const bu = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', bu);   // กันปิดหน้าก่อนเสร็จ
     const end = (ms) => { window.removeEventListener('beforeunload', bu); setTimeout(() => { if (PRO.lockBusy === B) { PRO.lockBusy = null; R(); } }, ms); };
     R(); localChangeCounter++;
-    const j = await PRO.send({ action: 'setLock', name: name, year: year, value: on }); lastSheetWriteAt = Date.now();
+    let j = await PRO.send({ action: 'setLock', name: name, year: year, value: on }); lastSheetWriteAt = Date.now();
+    if (name === 'all' && j && !j.ok && j.error === 'lockname') { j = { ok: true }; for (const n of LALL) { const r = await PRO.send({ action: 'setLock', name: n, year: year, value: on }); if (!r || !r.ok) { j = r; break; } } }   // Apps Script รุ่นเก่า: ทยอยส่งทีละหมวด
     if (!j || !j.ok) { B.err = PRO.errText(j && j.error); R(); PRO.toast('❌ ' + B.err, 'err'); end(4000); return; }
     B.step = 1; R();
     try {   // ตรวจสอบกลับจากชีตว่าค่าล็อกถูกบันทึกจริง
-      const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json(), now = ((data || {})['__lock__||~' + year] || {})[name] === '1';
-      if (now !== on) B.warn = 'ชีตยังไม่ตรงกับคำสั่ง อาจกำลังซิงก์ — ลองรีเฟรชอีกครั้ง';
+      const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
+      const lkv = ((data || {})['__lock__||~' + year] || {}), now = (name === 'all' ? LALL : [name]).every(n => (lkv[n] === '1') === on);
+      if (!now) B.warn = 'ชีตยังไม่ตรงกับคำสั่ง อาจกำลังซิงก์ — ลองรีเฟรชอีกครั้ง';
       if (lastSheetData) lastSheetData['__lock__||~' + year] = (data || {})['__lock__||~' + year] || {};
     } catch (e) { B.warn = 'ตรวจสอบกลับไม่ได้ (คำสั่งถูกส่งไปแล้ว)'; }
     B.step = 2; R();
-    if (year === dataYear) { PRO.lock = Object.assign({}, PRO.lock); PRO.lock[name] = on; }
-    if (lastSheetData) { const o = lastSheetData['__lock__||~' + year] = Object.assign({}, lastSheetData['__lock__||~' + year] || {}); if (on) o[name] = '1'; else delete o[name]; }
+    if (year === dataYear) { PRO.lock = Object.assign({}, PRO.lock); (name === 'all' ? LALL : [name]).forEach(n => { PRO.lock[n] = on; }); }
+    if (lastSheetData) { const o = lastSheetData['__lock__||~' + year] = Object.assign({}, lastSheetData['__lock__||~' + year] || {}); (name === 'all' ? LALL : [name]).forEach(n => { if (on) o[n] = '1'; else delete o[n]; }); }
     proApplyDrawLock(); PRO.refresh();
     B.step = 3; R(); PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); end(1800);
   };
@@ -6616,7 +6619,9 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
           if (j && j.ok && j.data !== undefined) S = parseLive(j.data); else { liveFast = false; full = true; } } catch (e) { liveFast = false; full = true; }
       }
       if (full) {
-        const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json(), cur2 = groupByYear(data)[dataYear] || {};
+        const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
+        if (!data || typeof data !== 'object' || data.error || data.ok === false) throw new Error('bad sheet response');   // ข้อมูลที่อ่านได้ผิดปกติ ห้ามเอาไปล้างผลในหน้าจอ
+        const cur2 = groupByYear(data)[dataYear] || {};
         if (!liveFast) S = parseLive(cur2[LIVE_KEY]);
         Object.keys(savedDraws).forEach(k => delete savedDraws[k]);   // ให้ตรงกับชีตเสมอ (ถ้าแอดมินรีเซ็ต ผลเก่าต้องหายไปด้วย)
         Object.keys(cur2).forEach(k => { if (k.indexOf('__') !== 0) { const c = sanitizeSlots(cur2[k]); if (Object.keys(c).length) savedDraws[k] = c; } });
@@ -6676,8 +6681,13 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       return '<div class="pro-lkprog' + (LB.err ? ' err' : LB.step >= 3 ? ' ok' : '') + '"><div class="pro-lkbar"><i style="width:' + pct + '%"></i></div><div class="pro-lksteps">' + STEPS.map((x, i) => '<span class="' + (LB.err ? '' : i < LB.step ? 'done' : i === LB.step ? 'cur' : '') + '">' + (i < LB.step && !LB.err ? '✔' : i === LB.step && !LB.err ? '⏳' : '○') + ' ' + x + '</span>').join('') + '</div>'
         + '<div class="pro-lkmsg">' + (LB.err ? '❌ ไม่สำเร็จ: ' + LB.err : LB.step >= 3 ? '✅ ' + (LB.on ? 'ล็อก' : 'ปลดล็อก') + 'เรียบร้อย' + (LB.warn ? ' — ⚠️ ' + LB.warn : '') : '⏳ กำลัง' + (LB.on ? 'ล็อก' : 'ปลดล็อก') + ' (' + pct + '%) — กรุณารอจนเสร็จ อย่าปิดหน้านี้') + '</div></div>'; };
     const row = (n, t, d) => '<div class="pro-logrow' + (LB && LB.name === n && LB.year === lockYear ? ' busy' : '') + '"><div><b>' + (L[n] === '1' ? '🔒 ' : '🔓 ') + t + '</b><div class="pro-muted">' + d + '</div></div><button class="pro-btn ' + (L[n] === '1' ? 'pro-btn-go' : '') + '" ' + (LB ? 'disabled' : '') + ' onclick="proToggleLock(\'' + n + '\',\'' + lockYear + '\').then(proAdmRender)">' + (LB && LB.name === n && LB.year === lockYear && !LB.err && LB.step < 3 ? '⏳ กำลังดำเนินการ' : L[n] === '1' ? 'ปลดล็อก' : 'ล็อก') + '</button>' + prog(n) + '</div>';
+    const allOn = ['draw', 'refSports', 'refAth', 'sched'].every(n => L[n] === '1');
+    const allRow = '<div class="pro-logrow' + (LB && LB.name === 'all' && LB.year === lockYear ? ' busy' : '') + '"><div><b>' + (allOn ? '🔒 ' : '🔓 ') + 'ทั้งหมดในปีนี้</b><div class="pro-muted">ล็อก/ปลดล็อกทั้ง 4 หมวดด้านล่างในครั้งเดียว</div></div><button class="pro-btn ' + (allOn ? 'pro-btn-go' : '') + '" ' + (LB ? 'disabled' : '') + ' onclick="proToggleLock(\'all\',\'' + lockYear + '\').then(proAdmRender)">' + (LB && LB.name === 'all' && LB.year === lockYear && !LB.err && LB.step < 3 ? '⏳ กำลังดำเนินการ' : allOn ? 'ปลดล็อกทั้งหมด' : 'ล็อกทั้งหมด') + '</button>' + prog('all') + '</div>';
     return '<div class="pro-resbar"><label class="pro-lbl">เลือกปีที่จะล็อก <select onchange="proLockYear(this.value)">' + ys.map(y => '<option value="' + y + '"' + (y === lockYear ? ' selected' : '') + '>ปี ' + y + '</option>').join('') + '</select></label></div>'
       + '<div class="pro-muted">ล็อกเพื่อป้องกันการแก้ไขโดยไม่ตั้งใจ — ระบบฝั่งเซิร์ฟเวอร์ปฏิเสธการแก้ไขจริง แม้เปิดจากเครื่องอื่น (แอดมินยังแก้ไขการบันทึกผลได้)</div>'
+      + (function () { const cnt = {}; Object.keys(lastSheetData || {}).forEach(k => { const m = /^([^|]*)\|[^|]*\|[^~]*~(\d{4})$/.exec(k); if (m && m[1].indexOf('__') !== 0 && Object.keys(lastSheetData[k] || {}).length) cnt[m[2]] = (cnt[m[2]] || 0) + 1; });
+        return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '')).join(' · ') || 'ยังไม่มี') + '</div>'; })()
+      + allRow
       + row('draw', 'ข้อมูลการจับสลาก', 'ล็อกแล้วสุ่ม/ลาก/ล้าง/รีเซ็ตสายไม่ได้ (รวมการสุ่มอัตโนมัติ)')
       + row('sched', 'โปรแกรมการแข่งขัน', 'ล็อกตารางโปรแกรมรอบคัดเลือก/นัดชิง (วัน เวลา สนาม ลำดับคู่) แก้ไขไม่ได้')
       + row('refSports', 'กรรมการกีฬา (ฟุตบอล ฟุตซอล ฯลฯ)', 'ล็อกการบันทึกผลของกรรมการทุกกีฬาที่ไม่ใช่กรีฑา')
