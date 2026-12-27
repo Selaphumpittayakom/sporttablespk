@@ -3284,10 +3284,10 @@ fetchSettingsOnly();
   function presetData() { return hasData() ? finalsEncode(st) : null; }
   function validObj(o) { return o && Array.isArray(o.turn) && Array.isArray(o.secret) && o.secret.length === 6 && typeof o.picked === 'number' && typeof o.revealed === 'number'; }
   function applyObj(o, animate) {
-    const old = st.revealed; st = o; persist();
+    const old = st.revealed, oldPk = st.picked; st = o; persist();
     const fresh = o.shufAt && o.shufAt !== lastShuf && Date.now() - o.shufAt < 9000; if (o.shufAt) lastShuf = o.shufAt;
     const freshRev = o.revAt && o.revAt !== lastRev && Date.now() - o.revAt < 12000; if (o.revAt) lastRev = o.revAt;
-    if (built && pageOpen) { if (freshRev && animate && st.picked >= 6 && st.revealed < 6 && !isAdmin()) { syncView(-1); reveal(true); } else if (fresh && animate) { const fin = st.turn.slice(); syncView(-1); playShuffle(fin); } else if (animate && st.revealed > old) syncView(old); else syncView(-1); }
+    if (built && pageOpen) { if (freshRev && animate && st.picked >= 6 && st.revealed < 6) { syncView(-1); reveal(true); } else if (fresh && animate) { const fin = st.turn.slice(); syncView(-1); playShuffle(fin); } else if (animate && st.revealed > old) syncView(old); else { syncView(-1); if (animate && st.picked > oldPk && st.picked - oldPk <= 2) for (let i = oldPk; i < st.picked; i++) { const id = st.turn[i]; if (toks[id]) { toks[id].remove(); delete toks[id]; makeTok(i, true); } } } }   // จอใหญ่: ให้ป้ายสีลอยเข้าสนามเหมือนฝั่งแอดมิน
   }
   function reloadYear() {
     st = { turn: [], secret: Array(6).fill(null), picked: 0, revealed: 0 }; lastRaw = ''; clearTimeout(syncTimer); syncTimer = null; busy = false;
@@ -4085,6 +4085,7 @@ html.pro-lvparade #parade-page>.no-print{display:none!important}html.pro-lvparad
 #pro-big.pro-lvp .pro-big-head,#pro-big.pro-lvp .pro-big-prog,#pro-big.pro-lvp #pro-big-body{display:none!important}
 #pro-big.pro-lvp>#parade-page{flex:1;overflow:auto;background:#f1f5f9;padding:6px 8px;min-height:0}
 #pro-lvp-x{position:fixed;top:8px;right:10px;z-index:300;background:rgba(15,23,42,.55);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px;opacity:.35;cursor:pointer}#pro-lvp-x:hover{opacity:1}
+.pro-rm-done{border-radius:14px;padding:14px;font-size:clamp(20px,5vw,30px);font-weight:700;margin:6px 0}.pro-rm-done small{font-weight:400;font-size:.6em;opacity:.9}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -6443,14 +6444,21 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     else { clearInterval(rmTick); publish({ k: cur, d: 0 }); }
     rmRender();
   };
+  window.proRmPdPick = function (i) {
+    const S = pdSnapshot(); if (PRO.pdCool && Date.now() < PRO.pdCool.until) return; if (i !== S.picked || S.busy) return;
+    PRO.pdCool = { until: Date.now() + 1000, id: S.turn[i] }; pdPick(i); rmRender(); setTimeout(rmRender, 1050);
+  };
   function paradeHTML() {
     const S = pdSnapshot(), T = id => teamData[id], N = id => esc((T(id) || {}).name || '');
     const btn = (cls, onclick, txt, dis) => '<button class="pro-rm-go ' + cls + '" ' + (dis ? 'disabled' : '') + ' onclick="' + onclick + '">' + txt + '</button>';
     let main;
     if (!S.turn.length) main = '<div class="pro-rm-hint">เริ่มต้น: สุ่มลำดับว่าคณะสีไหนจะได้กดจับก่อน</div>' + btn('', 'pdShuffleTurn()', S.busy ? '⏳ กำลังสุ่ม...' : '🎲 สุ่มลำดับการจับ 1–6', S.busy);
+    else if (S.picked < 6 && PRO.pdCool && Date.now() < PRO.pdCool.until) { const cc = T(PRO.pdCool.id) || {};   // หน่วง 1 วินาทีหลังกด กันกดซ้ำ
+      main = '<div class="pro-rm-done" style="background:' + (cc.color || '#16a34a') + ';color:' + PRO.onCol(cc.color || '#16a34a') + '">✅ ' + esc(cc.name || '') + ' จับสลากแล้ว<br><small>รอสักครู่ก่อนถึงคิวต่อไป…</small></div>'
+        + '<button class="pro-rm-go" disabled style="opacity:.45">⏳ รอ 1 วินาที</button>'; }
     else if (S.picked < 6) { const id = S.turn[S.picked], t = T(id);
       main = '<div class="pro-rm-hint">ให้ตัวแทนคณะสีนี้ออกมาหน้าเวที แล้วกดปุ่มด้านล่าง</div>'
-        + '<button class="pro-rm-go" style="background:' + t.color + ';color:' + PRO.onCol(t.color) + '" onclick="pdPick(' + S.picked + ')">🎯 คิวที่ ' + (S.picked + 1) + ': ' + N(id) + '<br><small>กดจับสลาก</small></button>'; }
+        + '<button class="pro-rm-go" style="background:' + t.color + ';color:' + PRO.onCol(t.color) + '" onclick="proRmPdPick(' + S.picked + ')">🎯 คิวที่ ' + (S.picked + 1) + ': ' + N(id) + '<br><small>กดจับสลาก</small></button>'; }
     else if (S.revealed < 6) main = '<div class="pro-rm-hint">' + (S.busy ? 'กำลังเปิดผลทีละอัฒจันทร์ (' + S.revealed + ' / 6)…' : 'จับครบทุกคณะสีแล้ว') + '</div>' + btn('', 'pdReveal()', S.busy ? '⏳ กำลังเปิดผล...' : '🎬 แสดงผลการจับสลาก', S.busy);
     else main = '<div class="pro-rm-hint" style="color:#16a34a">✅ จับสลากเสร็จสมบูรณ์</div>';
     const order = S.turn.length ? '<div class="pro-rm-order"><b>ลำดับการจับ</b>' + S.turn.map((id, i) => '<span style="background:' + T(id).color + ';color:' + PRO.onCol(T(id).color) + (i < S.picked ? ';opacity:.4' : '') + '">' + (i + 1) + '. ' + N(id) + '</span>').join('') + '</div>' : '';
