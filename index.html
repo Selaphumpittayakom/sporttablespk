@@ -5490,7 +5490,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
   PRO.champIcon = 'trophy';   // 'trophy' = ถ้วยทอง | 'crown' = มงกุฎ
-  PRO.BUILD = '28/12 00:05'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
+  PRO.BUILD = '28/12 00:28'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5586,12 +5586,12 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     let half = ''; for (let i = 0; i < reps; i++) half += '<span class="pro-tk-seg">' + seg + '</span>';
     run.innerHTML = half + half;
     const real = run.scrollWidth / 2;   // ความกว้างจริงของครึ่งแรก (วัดได้เฉพาะตอนแถบแสดงอยู่)
-    if (!(real > 0) || !(w > 61)) PRO.tkDirty = true;   // วัดตอนแถบถูกซ่อน (หน้าเลือกโหมด/หน้าปก) → ต้องวัดใหม่ตอนแสดง ไม่งั้นจะเลื่อนเร็วผิดปกติ
+    if (!el.offsetWidth && !(el.id === 'pro-ticker' && document.documentElement.classList.contains('pro-bigon'))) PRO.tkDirty = true;   // (แถบหลักถูกซ่อนตอนเปิดจอใหญ่เป็นเรื่องปกติ ไม่ต้องวัดซ้ำ)   // แถบถูกซ่อนอยู่ตอนวัด → ค่าที่ได้ไม่จริง   // วัดตอนแถบถูกซ่อน (หน้าเลือกโหมด/หน้าปก) → ต้องวัดใหม่ตอนแสดง ไม่งั้นจะเลื่อนเร็วผิดปกติ
     run.style.animationDuration = Math.max(12, (real > 0 ? real : w * reps) / 70) + 's';
   }
   function renderTicker() {
     const el = $('pro-ticker'), big = $('pro-ticker-big'); if (!el) return;
-    const list = activeAnns(), bigOpen = !!big && $('pro-big') && $('pro-big').style.display !== 'none';
+    const list = activeAnns(), bigOpen = !!big && !!$('pro-big') && getComputedStyle($('pro-big')).display !== 'none';   // ต้องดูค่าที่แสดงจริง (style.display ว่าง = ยังซ่อนด้วยคลาส)
     const sig = JSON.stringify(list.map(a => [a.id, a.p, a.x])) + (bigOpen ? '|B' : '');
     if (sig === tkSig) return; tkSig = sig;
     document.documentElement.classList.toggle('pro-tk', list.length > 0);
@@ -5605,7 +5605,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const vis = id => { const e = $(id); return !!e && getComputedStyle(e).display !== 'none'; };
     const hid = vis('mode-screen') || vis('cover-screen');
     document.documentElement.classList.toggle('pro-tkhide', hid);
-    if (PRO.tkDirty && !hid) { PRO.tkDirty = false; tkSig = ''; renderTicker(); }   // แถบเพิ่งแสดงหลังถูกซ่อน: คำนวณความเร็วใหม่
+    const tkEl = $('pro-ticker'), tkBig = $('pro-ticker-big');
+    if (PRO.tkDirty && !hid && ((tkEl && tkEl.offsetWidth) || (tkBig && tkBig.offsetWidth))) { PRO.tkDirty = false; tkSig = ''; renderTicker(); }   // แถบเพิ่งแสดงหลังถูกซ่อน: คำนวณความเร็วใหม่
   }
   tkPageHide(); setInterval(tkPageHide, 400);
   window.addEventListener('resize', () => { tkSig = ''; renderTicker(); });
