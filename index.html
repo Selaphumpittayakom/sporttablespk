@@ -5452,7 +5452,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
   PRO.champIcon = 'trophy';   // 'trophy' = ถ้วยทอง | 'crown' = มงกุฎ
-  PRO.BUILD = '27/12 22:02'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 22:14'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5876,7 +5876,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
 
   // ---------- โหมดจอใหญ่ ----------
   let lastBigHTML = '', lastBigIdx = -1, bigOn = false, bigIdx = 0, bigTimer = null, bigPaused = false;
-  const BIG_SEC = 18;
+  const BIG_SEC = 18; let bigDur = BIG_SEC;   // เวลาของสไลด์ปัจจุบัน (ยืดอัตโนมัติถ้าเนื้อหายาวเกินจอ)
   PRO.bracketCard = (...a) => bracketCard(...a);
   PRO.diagramSVG = (...a) => diagramSVG(...a);
   function bracketCard(sp, g, l, qual) {
@@ -5998,15 +5998,17 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     if (!(keep && html === lastBigHTML && lastBigIdx === bigIdx)) {
       lastBigHTML = html; lastBigIdx = bigIdx; body.innerHTML = '<div id="pro-big-in">' + html + '</div>';
       // เนื้อหายาวเกินจอ: เลื่อนลงช้าๆ ให้เห็นครบตามเวลาของสไลด์
-      const inn = $('pro-big-in'), over = inn.scrollHeight - body.clientHeight + 8;
+      // ส่วนที่เกินจอ = ความสูงเนื้อหา − พื้นที่มองเห็นจริง (ต้องหัก padding บน/ล่างของกล่องด้วย ไม่งั้นรายการสุดท้ายจะตกขอบล่าง) + เผื่ออีกนิด
+      const inn = $('pro-big-in'), cs = getComputedStyle(body), pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0), over = Math.ceil(inn.scrollHeight - (body.clientHeight - pad) + 16);
       body.style.overflowY = bigPaused ? 'auto' : 'hidden';
-      if (over > 4 && !bigPaused) { void inn.offsetWidth; inn.style.transition = 'transform ' + Math.max(4, BIG_SEC - 5) + 's linear 2s'; inn.style.transform = 'translateY(-' + over + 'px)'; }
+      bigDur = over > 4 ? Math.max(BIG_SEC, Math.round(8 + over / 55)) : BIG_SEC;   // เนื้อหายาว: ใช้เวลานานขึ้น (เลื่อนประมาณ 55px/วินาที) จะได้อ่านทัน
+      if (over > 4 && !bigPaused) { void inn.offsetWidth; inn.style.transition = 'transform ' + (bigDur - 6) + 's linear 2s'; inn.style.transform = 'translateY(-' + over + 'px)'; }
     }
     $('pro-big-pg').textContent = (bigIdx + 1) + ' / ' + sl.length; $('pro-big-year').textContent = 'ปี ' + (dataYear || '—');
     if (keep) return;
-    const bar = $('pro-big-prog'); bar.style.transition = 'none'; bar.style.width = '0%'; if (!bigPaused) { void bar.offsetWidth; bar.style.transition = 'width ' + BIG_SEC + 's linear'; bar.style.width = '100%'; }
+    const bar = $('pro-big-prog'); bar.style.transition = 'none'; bar.style.width = '0%'; if (!bigPaused) { void bar.offsetWidth; bar.style.transition = 'width ' + bigDur + 's linear'; bar.style.width = '100%'; }
   }
-  function bigTick() { clearTimeout(bigTimer); if (!bigOn || bigPaused || bigSet === 'live') return; bigTimer = setTimeout(() => { if (bigSet === 'ath') { bigTick(); return; } bigIdx++; bigRender(); bigTick(); }, BIG_SEC * 1000); }
+  function bigTick() { clearTimeout(bigTimer); if (!bigOn || bigPaused || bigSet === 'live') return; bigTimer = setTimeout(() => { if (bigSet === 'ath') { bigTick(); return; } bigIdx++; bigRender(); bigTick(); }, bigDur * 1000); }
   window.proBigOpen = function () {
     bigOn = true; bigIdx = 0; bigPaused = false; $('pro-big').style.display = 'flex'; document.documentElement.classList.add('pro-bigon'); if (PRO.renderTicker) PRO.renderTicker();
     $('pro-big-pause').textContent = '⏸'; bigRender(); bigTick();
