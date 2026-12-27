@@ -6391,7 +6391,12 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   window.proToggleLock = async function (name, year) {
     if (currentMode !== 'admin') return;
     year = year || dataYear; if (!year) { PRO.toast('ยังไม่ได้เลือกปี', 'err'); return; }
-    const lk0 = (lastSheetData && lastSheetData['__lock__||~' + year]) || {}, on = name === 'all' ? !LALL.every(n => lk0[n] === '1') : lk0[name] !== '1';
+    let lk0 = (PRO.lockLive && PRO.lockLive.by ? PRO.lockLive.by[year] : null) || (lastSheetData && lastSheetData['__lock__||~' + year]) || {};
+    try {   // ตัดสินใจ ล็อก/ปลดล็อก จากสถานะสดในชีต ไม่ใช้ข้อมูลเก่าค้างในเครื่อง (กันกด "ล็อก" แล้วกลายเป็นปลดล็อก)
+      const fd = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
+      if (fd && typeof fd === 'object' && !fd.error && fd.ok !== false) { lk0 = fd['__lock__||~' + year] || {}; if (lastSheetData) lastSheetData['__lock__||~' + year] = lk0; }
+    } catch (e) { /* ใช้ค่าที่มีอยู่ */ }
+    const on = name === 'all' ? !LALL.every(n => lk0[n] === '1') : lk0[name] !== '1';
     if (!(await PRO.confirm((on ? 'ล็อก' : 'ปลดล็อก') + LNAME[name] + ' ปี ' + year + '?' + (on ? '\nล็อกแล้วจะแก้ไขไม่ได้เลยจนกว่าจะปลดล็อก' : ''), on ? 'ล็อก' : 'ปลดล็อก'))) return;
     if (PRO.lockBusy) return;
     const B = PRO.lockBusy = { name: name, year: year, on: on, step: 0, err: '' }, R = () => { if (window.proAdmRender) proAdmRender(); };
@@ -6700,7 +6705,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       const cnt = {}; try { const ys = groupByYear(data); Object.keys(ys).forEach(y => { const n = Object.keys(ys[y]).filter(b => b.indexOf('__') !== 0 && Object.keys(ys[y][b] || {}).length).length; if (n) cnt[y] = n; }); } catch (e) { /* ข้าม */ }   // รวมข้อมูลเก่าที่ไม่มีปีกำกับเข้าปี 2569 เหมือนที่แอปใช้จริง
       let legacy = 0; Object.keys(data).forEach(k => { if (k.indexOf('__') !== 0 && !/~\d{4}$/.test(k) && Object.keys(data[k] || {}).length) legacy++; });
       PRO.lockLive = { at: new Date(), by: by, rows: Object.keys(data).length, cnt: cnt, legacy: legacy };
-      if (lastSheetData) Object.keys(by).forEach(y => { if (/^\d{4}$/.test(y)) lastSheetData['__lock__||~' + y] = by[y]; });
+      if (lastSheetData) { Object.keys(lastSheetData).forEach(k => { if (/^__lock__\|\|~\d{4}$/.test(k) && !by[k.slice(-4)]) delete lastSheetData[k]; }); Object.keys(by).forEach(y => { if (/^\d{4}$/.test(y)) lastSheetData['__lock__||~' + y] = by[y]; }); }   // ปีที่ชีตไม่มีล็อก ต้องลบค่าเก่าค้างออก
     } catch (e) { PRO.lockLive = { err: true, at: new Date() }; }
     lockFetching = false; render();
   };
