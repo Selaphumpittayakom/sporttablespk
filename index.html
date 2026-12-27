@@ -5373,8 +5373,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const LC = '#dc2626', LW = 2.2, ly = { 'r1-1': 67 };
     const line = pts => '<polyline fill="none" stroke="' + LC + '" stroke-width="' + LW + '" points="' + pts + '"/>';
     const cy = s => (ly[s] || G[s][1]), R = s => G[s][0] + W;
-    function pill(cx, y, w, l1, l2) { const h = l2 ? 40 : 28; return '<rect x="' + (cx - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" rx="7" fill="#fff"/>'
-      + (l2 ? '<text x="' + cx + '" y="' + (y - 3) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#334155">' + l1 + '</text><text x="' + cx + '" y="' + (y + 13) + '" text-anchor="middle" font-size="12" font-weight="600" fill="#64748b">' + l2 + '</text>'
+    function pill(cx, y, w, l1, l2, sc) { const h = l2 ? 40 : 28; return '<rect x="' + (cx - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" rx="7" fill="#fff"/>'
+      + (l2 ? '<text x="' + cx + '" y="' + (y - 3) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#334155">' + l1 + '</text><text x="' + cx + '" y="' + (y + 13) + '" text-anchor="middle" font-size="' + (sc ? 14 : 12) + '" font-weight="' + (sc ? 700 : 600) + '" fill="' + (sc ? '#0f172a' : '#64748b') + '">' + l2 + '</text>'
         : '<text x="' + cx + '" y="' + (y + 5.5) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">' + l1 + '</text>'); }
     // opt.box(slot,x,y,w,h) → svg ของช่อง • opt.label(key) → [บรรทัด1, บรรทัด2?] • opt.after → svg เพิ่มท้าย • opt.finalLines → ตัวเลือกสีเส้นเข้ารอบชิง
     function svg(opt) {
@@ -5389,7 +5389,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       for (let i = 1; i <= 6; i++) o += '<text x="' + (i === 1 ? 24 : 26) + '" y="' + (G['r1-' + i][1] + 7) + '" text-anchor="middle" font-size="19" font-weight="700" fill="#64748b">' + i + '</text>';
       o += '<text x="36" y="36" font-size="16" fill="#94a3b8">ทีมวาง</text><text x="37" y="604" font-size="16" fill="#94a3b8">ทีมวาง</text>';
       const L = k => opt.label(k), a = L('m1'), b = L('m2'), c = L('sf-1'), d = L('sf-2'), e = L('final');
-      o += pill(a[1] && a[1] !== 'TBD' ? 222 : 250, 218, a[1] && a[1] !== 'TBD' ? 140 : (a[1] ? 70 : 68), a[0], a[1]) + pill(b[1] && b[1] !== 'TBD' ? 222 : 250, 405, b[1] && b[1] !== 'TBD' ? 140 : (b[1] ? 70 : 68), b[0], b[1]) + pill(570, 143, c[1] ? 100 : 68, c[0], c[1]) + pill(570, 481, d[1] ? 100 : 68, d[0], d[1]) + pill(769, 311, 130, e[0], e[1]);
+      const sw = (x, base) => x[1] ? Math.max(base, Math.ceil(String(x[1]).replace(/&[^;]+;/g, 'x').length * 8.2) + 24) : base;   // ขยายป้ายตามความยาวสกอร์
+      o += pill(a[1] && a[1] !== 'TBD' ? 222 : 250, 218, a[1] && a[1] !== 'TBD' ? sw(a, 140) : (a[1] ? 70 : 68), a[0], a[1], a[2]) + pill(b[1] && b[1] !== 'TBD' ? 222 : 250, 405, b[1] && b[1] !== 'TBD' ? sw(b, 140) : (b[1] ? 70 : 68), b[0], b[1], b[2]) + pill(570, 143, c[1] ? sw(c, 100) : 68, c[0], c[1], c[2]) + pill(570, 481, d[1] ? sw(d, 100) : 68, d[0], d[1], d[2]) + pill(769, 311, e[1] ? sw(e, 130) : 130, e[0], e[1], e[2]);
       return o + (opt.after || '') + '</svg>';
     }
     return { svg: svg, W: W, H: H, FX: FX, FY: FY, G: G };
@@ -5452,7 +5453,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const af = {}; Object.entries((cur && cur['__athf__||']) || {}).forEach(([id, v]) => { try { const o = JSON.parse(v); if (o && typeof o === 'object') af[id] = o; } catch (e) { /* ข้ามแถวเสีย */ } });
     Object.keys(PRO.athTouch || {}).forEach(id => { if (Date.now() - PRO.athTouch[id] < 7000 && PRO.athf[id]) af[id] = PRO.athf[id]; }); PRO.athf = af;
     const lk = (cur && cur['__lock__||']) || {}, nl = { draw: lk.draw === '1', refSports: lk.refSports === '1', refAth: lk.refAth === '1', sched: lk.sched === '1' };
-    PRO.lock = nl; if (window.proApplyDrawLock) proApplyDrawLock();
+    if (!fromCache) { PRO.lock = nl; if (window.proApplyDrawLock) proApplyDrawLock(); }   // ข้อมูลแคชเก่าห้ามมาทับสถานะล็อก (อาจยังไม่มีแถวล็อก)
     try { const st = finalsState(); Object.keys(PRO.athl).forEach(id => { const q = String(PRO.athl[id]).split(','); st.results[id] = { g: q[0] || '', s: q[1] || '', b: q[2] || '' }; }); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
     const fp = $('finals-page'), asig = JSON.stringify(PRO.athl);
     if (asig !== athSig) { athSig = asig; if (fp && fp.style.display !== 'none' && typeof renderFinals === 'function') { try { renderFinals(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } } }
@@ -5822,13 +5823,17 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const d = savedDraws[sp + '|' + g + '|' + l]; if (!d || !Object.keys(d).length) return '';
     const el = typeof computeEliminatedSlots === 'function' ? computeEliminatedSlots(d) : new Set(), fin = d['sf-1'] && d['sf-2'];
     const mt = p => all.find(m => m.sport === sp && m.g === g && m.l === l && m.p === p);
-    const lab = (p, cnt) => { const m = mt(p), tx = cnt && m && PRO.timeText(m) ? PRO.timeText(m) : 'TBD'; return ['คู่ที่ ' + (m && m.num ? m.num : p), esc(tx)]; };
+    const scTx = s => s ? PRO.scoreInner(s) + (PRO.hasPen(s) ? ' (จุดโทษ ' + s.pa + '–' + s.pb + ')' : '') : '';
+    const lab = (p, cnt) => { const m = mt(p), nm = 'คู่ที่ ' + (m && m.num ? m.num : p);
+      if (m && m.fin && m.sc) return [nm, esc(scTx(m.sc)), 1];            // แข่งจบแล้ว: แสดงสกอร์ที่กรรมการบันทึก
+      if (m && m.fin) return [nm, '✔ จบแล้ว', 1];
+      return [nm, esc(cnt && m && PRO.timeText(m) ? PRO.timeText(m) : 'TBD')]; };
     const BK = PRO.BK;
     return BK.svg({
       box: (sl, x, y, w, h) => { const t = teamData[d[sl]], gone = el.has(sl);
         return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="10" ' + (t ? 'fill="' + (gone ? '#cbd5e1' : t.color) + '"' : 'fill="#fff" stroke="#94a3b8" stroke-dasharray="5 4" stroke-width="2"') + '/>'
           + (t ? '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 8) + '" text-anchor="middle" font-size="23" font-weight="600" fill="' + (gone ? '#64748b' : PRO.onCol(t.color)) + '">' + esc(t.name) + '</text>' : ''); },
-      label: k => k === 'm1' ? lab(1, 1) : k === 'm2' ? lab(2, 1) : k === 'sf-1' ? lab(3, 0) : k === 'sf-2' ? lab(4, 0) : ['รอบชิงชนะเลิศ'],
+      label: k => k === 'm1' ? lab(1, 1) : k === 'm2' ? lab(2, 1) : k === 'sf-1' ? lab(3, 0) : k === 'sf-2' ? lab(4, 0) : (() => { const fs = PRO.finalScore(sp, g, l); return fs ? ['รอบชิงชนะเลิศ', esc(scTx(fs)), 1] : (d.final ? ['รอบชิงชนะเลิศ', '✔ จบแล้ว', 1] : ['รอบชิงชนะเลิศ']); })(),
       finalLines: fin ? '<polyline fill="none" stroke="#f59e0b" stroke-width="3.5" points="807,143 846,143 846,481 807,481"/><polyline fill="none" stroke="#f59e0b" stroke-width="3.5" points="846,311 ' + BK.FX + ',311"/>' : null,
       finalBox: fin ? (x, y) => { const a = teamData[d['sf-1']], b = teamData[d['sf-2']];
         return '<rect x="' + (x - 8) + '" y="' + (BK.FY - 98) + '" width="196" height="196" rx="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/><text x="' + (x + 90) + '" y="' + (BK.FY - 68) + '" text-anchor="middle" font-size="17" font-weight="700" fill="#92400e">⭐ คู่ชิงชนะเลิศ</text>'
@@ -6403,7 +6408,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     if (year === dataYear) { PRO.lock = Object.assign({}, PRO.lock); (name === 'all' ? LALL : [name]).forEach(n => { PRO.lock[n] = on; }); }
     if (lastSheetData) { const o = lastSheetData['__lock__||~' + year] = Object.assign({}, lastSheetData['__lock__||~' + year] || {}); (name === 'all' ? LALL : [name]).forEach(n => { if (on) o[n] = '1'; else delete o[n]; }); }
     proApplyDrawLock(); PRO.refresh();
-    B.step = 3; R(); PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); end(1800);
+    B.step = 3; PRO.lockLive = null; R(); PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); end(1800);
   };
   const oldUI = window.proRefreshUI;
   window.proRefreshUI = function () { if (oldUI) oldUI.apply(this, arguments); proApplyDrawLock(); };
@@ -6660,7 +6665,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const apiGet = async q => (await fetch(SHEET_API_URL + '?' + q + '&pin=' + encodeURIComponent(ADMIN_PIN))).json();
 
   window.proAdmOpen = function () { if (currentMode !== 'admin') return; PRO.show('adm-page'); load(); render(); };
-  window.proAdmTab = t => { tab = t; load(); render(); };
+  window.proAdmTab = t => { tab = t; if (t === 'lock') PRO.lockLive = null; load(); render(); };
   async function load() {
     try {
       if (tab === 'refs') { const j = await apiGet('action=listRefs'); if (j.ok) refs = j.refs; else PRO.toast('โหลดบัญชีกรรมการไม่สำเร็จ: ' + PRO.errText(j.error), 'err'); }
@@ -6679,11 +6684,28 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   PRO.onRefresh(() => { const pg = $('adm-page'); if (pg && pg.style.display !== 'none' && (tab === 'check' || tab === 'lock')) render(); });
 
   let lockYear = '';
+  // อ่านสถานะล็อกสดจากชีตโดยตรง (ไม่พึ่งข้อมูลแคชในเครื่อง) — ใช้แสดงในแท็บล็อก
+  PRO.lockLive = null; let lockFetching = false;
+  window.proLockCheck = async function () {
+    if (lockFetching) return; lockFetching = true; PRO.lockLive = Object.assign({}, PRO.lockLive || {}, { busy: true }); render();
+    try {
+      const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
+      if (!data || typeof data !== 'object' || data.error || data.ok === false) throw new Error('bad');
+      const by = {}; Object.keys(data).forEach(k => { const m = /^__lock__\|\|~(\d{4})$/.exec(k); if (m) by[m[1]] = data[k] || {}; });
+      const old = data['__lock__||']; if (old && Object.keys(old).length) by['(ไม่ระบุปี)'] = old;
+      PRO.lockLive = { at: new Date(), by: by, rows: Object.keys(data).length };
+      if (lastSheetData) Object.keys(by).forEach(y => { if (/^\d{4}$/.test(y)) lastSheetData['__lock__||~' + y] = by[y]; });
+    } catch (e) { PRO.lockLive = { err: true, at: new Date() }; }
+    lockFetching = false; render();
+  };
   window.proLockYear = v => { lockYear = v; render(); };
   function lockHTML() {
     const ys = (sheetYears || []).slice(); if (dataYear && ys.indexOf(dataYear) === -1) ys.push(dataYear); if (eventYear && ys.indexOf(eventYear) === -1) ys.push(eventYear); ys.sort().reverse();
     if (!lockYear || ys.indexOf(lockYear) === -1) lockYear = dataYear || eventYear || ys[0] || '';
-    const L = (lastSheetData && lastSheetData['__lock__||~' + lockYear]) || {};
+    const LV = PRO.lockLive, L = (LV && LV.by && LV.by[lockYear]) || (lastSheetData && lastSheetData['__lock__||~' + lockYear]) || {};
+    const NM = { draw: 'จับสลาก', sched: 'โปรแกรม', refSports: 'กรรมการกีฬา', refAth: 'กรรมการกรีฑา' };
+    const live = '<div class="pro-muted" style="margin:6px 0">' + (LV && LV.busy ? '⏳ กำลังอ่านสถานะล็อกสดจากชีต…' : LV && LV.err ? '⚠️ อ่านชีตไม่สำเร็จ — สถานะที่เห็นอาจเก่า ลองกดตรวจสอบอีกครั้ง' : LV && LV.by ? '✅ อ่านจากชีตเมื่อ ' + LV.at.toLocaleTimeString('th-TH') + ' — แถวล็อกที่มีอยู่จริง: ' + (Object.keys(LV.by).sort().map(y => 'ปี ' + y + ' = ' + (Object.keys(LV.by[y]).filter(n => LV.by[y][n] === '1').map(n => NM[n] || n).join(', ') || 'ไม่มี')).join(' · ') || 'ไม่มีแถวล็อกเลย') : 'ยังไม่ได้ตรวจจากชีต') + ' <button class="pro-btn" ' + (PRO.lockBusy ? 'disabled' : '') + ' onclick="proLockCheck()">🔄 ตรวจสอบจากชีต</button></div>';
+    if (!LV && !lockFetching) setTimeout(() => { if (tab === 'lock' && !PRO.lockLive) proLockCheck(); }, 50);
     const LB = PRO.lockBusy, STEPS = ['ส่งคำสั่งไปเซิร์ฟเวอร์', 'ตรวจสอบกลับจากชีต', 'อัปเดตหน้าจอ'];
     const prog = n => { if (!LB || LB.name !== n || LB.year !== lockYear) return ''; const pct = LB.err ? 100 : Math.round((LB.step / 3) * 100);
       return '<div class="pro-lkprog' + (LB.err ? ' err' : LB.step >= 3 ? ' ok' : '') + '"><div class="pro-lkbar"><i style="width:' + pct + '%"></i></div><div class="pro-lksteps">' + STEPS.map((x, i) => '<span class="' + (LB.err ? '' : i < LB.step ? 'done' : i === LB.step ? 'cur' : '') + '">' + (i < LB.step && !LB.err ? '✔' : i === LB.step && !LB.err ? '⏳' : '○') + ' ' + x + '</span>').join('') + '</div>'
@@ -6695,6 +6717,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       + '<div class="pro-muted">ล็อกเพื่อป้องกันการแก้ไขโดยไม่ตั้งใจ — ระบบฝั่งเซิร์ฟเวอร์ปฏิเสธการแก้ไขจริง แม้เปิดจากเครื่องอื่น (แอดมินยังแก้ไขการบันทึกผลได้)</div>'
       + (function () { const cnt = {}; Object.keys(lastSheetData || {}).forEach(k => { const m = /^([^|]*)\|[^|]*\|[^~]*~(\d{4})$/.exec(k); if (m && m[1].indexOf('__') !== 0 && Object.keys(lastSheetData[k] || {}).length) cnt[m[2]] = (cnt[m[2]] || 0) + 1; });
         return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '')).join(' · ') || 'ยังไม่มี') + '</div>'; })()
+      + live
       + allRow
       + row('draw', 'ข้อมูลการจับสลาก', 'ล็อกแล้วสุ่ม/ลาก/ล้าง/รีเซ็ตสายไม่ได้ (รวมการสุ่มอัตโนมัติ)')
       + row('sched', 'โปรแกรมการแข่งขัน', 'ล็อกตารางโปรแกรมรอบคัดเลือก/นัดชิง (วัน เวลา สนาม ลำดับคู่) แก้ไขไม่ได้')
