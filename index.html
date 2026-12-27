@@ -5425,10 +5425,10 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const cy = s => (ly[s] || G[s][1]), R = s => G[s][0] + W;
     // ป้ายบนเส้นสาย: หลายบรรทัด (บรรทัดที่ 2 ขึ้นไปคั่นด้วย | ) — กว้างคงที่ตามช่องว่างระหว่างเส้น จึงไม่ทับเส้น
     function pill(cx, y, w, l1, l2, sc) {
-      const ls = [l1].concat(l2 ? String(l2).split('|') : []), h = ls.length === 1 ? 28 : 14 + ls.length * 14, top = y - h / 2;
+      const ls = [l1].concat(l2 ? String(l2).split('|') : []), bl = i => (i === 0 ? 18 : 18 + 20 + (i - 1) * 16), h = ls.length === 1 ? 28 : bl(ls.length - 1) + 10, top = y - h / 2;
       let o = '<rect x="' + (cx - w / 2) + '" y="' + top + '" width="' + w + '" height="' + h + '" rx="7" fill="#fff"/>';
-      ls.forEach((t, i) => { o += i === 0 ? '<text x="' + cx + '" y="' + (ls.length === 1 ? y + 5.5 : top + 17) + '" text-anchor="middle" font-size="' + (ls.length === 1 ? 16 : 15) + '" font-weight="700" fill="#334155">' + t + '</text>'
-        : '<text x="' + cx + '" y="' + (top + 17 + 14 * i) + '" text-anchor="middle" font-size="' + (sc ? 13 : 12) + '" font-weight="' + (sc ? 700 : 600) + '" fill="' + (sc ? '#0f172a' : '#64748b') + '">' + t + '</text>'; });
+      ls.forEach((t, i) => { o += i === 0 ? '<text x="' + cx + '" y="' + (ls.length === 1 ? y + 5.5 : top + bl(0)) + '" text-anchor="middle" font-size="' + (ls.length === 1 ? 16 : 15) + '" font-weight="700" fill="#334155">' + t + '</text>'
+        : '<text x="' + cx + '" y="' + (top + bl(i)) + '" text-anchor="middle" font-size="' + (sc ? 13 : 12) + '" font-weight="' + (sc ? 700 : 600) + '" fill="' + (sc ? '#0f172a' : '#64748b') + '">' + t + '</text>'; });
       return o; }
     // opt.box(slot,x,y,w,h) → svg ของช่อง • opt.label(key) → [บรรทัด1, บรรทัด2?] • opt.after → svg เพิ่มท้าย • opt.finalLines → ตัวเลือกสีเส้นเข้ารอบชิง
     function svg(opt) {
@@ -5451,7 +5451,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 21:25'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
+  PRO.champIcon = 'trophy';   // 'trophy' = ถ้วยทอง | 'crown' = มงกุฎ
+  PRO.BUILD = '27/12 22:02'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5877,15 +5878,16 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   let lastBigHTML = '', lastBigIdx = -1, bigOn = false, bigIdx = 0, bigTimer = null, bigPaused = false;
   const BIG_SEC = 18;
   PRO.bracketCard = (...a) => bracketCard(...a);
+  PRO.diagramSVG = (...a) => diagramSVG(...a);
   function bracketCard(sp, g, l, qual) {
     const d = savedDraws[sp + '|' + g + '|' + l]; if (!d || !Object.keys(d).length) return '';
     const rows = [1, 2, 3, 4, 5].map(p => {
       const m = PRO.matchInfo(sp, g, l, p), nm = x => x ? chip(x, 'font-size:1.05em;' + (m.fin && m.win && m.win !== x ? 'background:#cbd5e1;color:#64748b;filter:grayscale(100%);opacity:.8' : '')) : '<span class="pro-chip pro-chip-empty">…</span>';
       if (qual && p === 5) return '<div class="pro-bk-row pro-bk-final"><small>⭐ คู่ชิงชนะเลิศ</small>' + (m.A ? chip(m.A, 'font-size:1.15em') : '<span class="pro-chip pro-chip-empty">รอผลรอบรอง</span>') + '<b>vs</b>' + (m.B ? chip(m.B, 'font-size:1.15em') : '<span class="pro-chip pro-chip-empty">รอผลรอบรอง</span>') + '</div>';
       const sc = m.sc ? m.sc.a + '-' + m.sc.b + (PRO.hasPen(m.sc) ? '<small class="pro-pen">(จุดโทษ ' + m.sc.pa + '–' + m.sc.pb + ')</small>' : '') : (m.fin ? '✔' : 'vs');
-      return '<div class="pro-bk-row' + (m.fin ? ' done' : '') + '"><small>' + (p === 5 ? 'ชิง' : 'คู่' + p) + '</small>' + nm(m.A) + '<b>' + sc + '</b>' + nm(m.B) + (p === 5 && m.win && !qual ? '<span class="pro-win">🏆 ' + esc(teamData[m.win].name) + '</span>' : '') + '</div>';
+      return '<div class="pro-bk-row' + (m.fin ? ' done' : '') + '"><small>' + (p === 5 ? 'ชิง' : 'คู่' + p) + '</small>' + nm(m.A) + '<b>' + sc + '</b>' + nm(m.B) + (p === 5 && m.win && !qual ? '<span class="pro-win">แชมป์ 🏆 ' + esc(teamData[m.win].name) + '</span>' : '') + '</div>';
     }).join('');
-    return '<div class="pro-bk"><h4><span>' + esc((g === 'ชาย-หญิง' ? '' : g + ' ') + l) + '</span>' + (qual ? '' : '<span class="pro-win-h">ผู้ชนะ</span>') + '</h4>' + rows + '</div>';
+    return '<div class="pro-bk"><h4><span>' + esc((g === 'ชาย-หญิง' ? '' : g + ' ') + l) + '</span>' + '' + '</h4>' + rows + '</div>';
   }
   // แสดงกีฬาละ 1 นัด (กีฬาที่มี 2 สนามแสดงสนามละ 1 นัด) — รายการถูกเรียงตามเวลาอยู่แล้ว
   function onePerCourt(arr) { const seen = {}; return arr.filter(m => { if (m.queue) return true; const k = m.sport + '|' + (m.court || 1); return seen[k] ? false : (seen[k] = 1); }); }
@@ -5923,7 +5925,13 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
           + (t ? '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 8) + '" text-anchor="middle" font-size="23" font-weight="600" fill="' + (gone ? '#64748b' : PRO.onCol(t.color)) + '">' + esc(t.name) + '</text>' : ''); },
       label: k => k === 'm1' ? lab(1, 1) : k === 'm2' ? lab(2, 1) : k === 'sf-1' ? lab(3, 1) : k === 'sf-2' ? lab(4, 1) : (() => { const fs = PRO.finalScore(sp, g, l); return fs ? ['รอบชิงชนะเลิศ', esc(scTx(fs)), 1] : (d.final ? ['รอบชิงชนะเลิศ', '✔ จบแล้ว', 1] : ['รอบชิงชนะเลิศ']); })(),
       finalLines: fin ? '<polyline fill="none" stroke="#f59e0b" stroke-width="3.5" points="807,143 846,143 846,481 807,481"/><polyline fill="none" stroke="#f59e0b" stroke-width="3.5" points="846,311 ' + BK.FX + ',311"/>' : null,
-      finalBox: fin ? (x, y) => { const a = teamData[d['sf-1']], b = teamData[d['sf-2']];
+      finalBox: fin ? (x, y) => { const a = teamData[d['sf-1']], b = teamData[d['sf-2']], ch = teamData[d.final];
+        if (ch) {   // ได้แชมป์แล้ว: ช่องสุดท้ายกลายเป็นกล่องแชมป์ (ไอคอนด้านบน • ชื่อคณะ • คำว่า "แชมป์" ด้านล่าง) — กล่องสูง 212 กึ่งกลางตรงเส้นสาย เผื่อที่ให้ไอคอนไม่ชนขอบ
+          const T = BK.FY - 106;
+          return '<rect x="' + (x - 8) + '" y="' + T + '" width="196" height="212" rx="14" fill="url(#pro-champ-g)" stroke="#d97706" stroke-width="4"/><defs><linearGradient id="pro-champ-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#fde68a"/></linearGradient></defs>'
+            + '<text x="' + (x + 90) + '" y="' + (T + 74) + '" text-anchor="middle" font-size="52">' + (PRO.champIcon === 'crown' ? '👑' : '🏆') + '</text>'
+            + '<rect x="' + (x + 5) + '" y="' + (T + 88) + '" width="170" height="50" rx="10" fill="' + ch.color + '"/><text x="' + (x + 90) + '" y="' + (T + 122) + '" text-anchor="middle" font-size="26" font-weight="800" fill="' + PRO.onCol(ch.color) + '">' + esc(ch.name) + '</text>'
+            + '<text x="' + (x + 90) + '" y="' + (T + 184) + '" text-anchor="middle" font-size="26" font-weight="800" fill="#b45309" letter-spacing="1">แชมป์</text>'; }
         return '<rect x="' + (x - 8) + '" y="' + (BK.FY - 98) + '" width="196" height="196" rx="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/><text x="' + (x + 90) + '" y="' + (BK.FY - 68) + '" text-anchor="middle" font-size="17" font-weight="700" fill="#92400e">⭐ คู่ชิงชนะเลิศ</text>'
           + [a, b].map((t, i) => '<rect x="' + (x + 5) + '" y="' + (BK.FY - 50 + i * 68) + '" width="170" height="44" rx="9" fill="' + t.color + '"/><text x="' + (x + 90) + '" y="' + (BK.FY - 20 + i * 68) + '" text-anchor="middle" font-size="22" font-weight="700" fill="' + PRO.onCol(t.color) + '">' + esc(t.name) + '</text>').join('')
           + '<text x="' + (x + 90) + '" y="' + (BK.FY + 8) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">vs</text>'; } : null });
@@ -5936,11 +5944,12 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     });
     return out;
   }
+  // ชุดผลการแข่งขัน: แสดงเป็นไดอะแกรมสายเหมือนจอรอบคัดเลือก (มีสกอร์/ผู้ชนะ และกล่องแชมป์เมื่อจบนัดชิง)
   function bracketSlides(qual) {
     const out = [];
     MASTER_SPORTS.forEach(sp => {
-      const cards = []; (genderOptions[sp] || []).forEach(g => (levelOptions[sp + '|' + g] || []).forEach(l => { const c = bracketCard(sp, g, l, qual); if (c) cards.push(c); }));
-      if (cards.length) out.push({ t: '🏟 สายการแข่งขัน ' + sp, h: () => '<div class="pro-bkgrid">' + (genderOptions[sp] || []).map(g => (levelOptions[sp + '|' + g] || []).map(l => bracketCard(sp, g, l, qual)).join('')).join('') + '</div>' });
+      const has = (genderOptions[sp] || []).some(g => (levelOptions[sp + '|' + g] || []).some(l => Object.keys(savedDraws[sp + '|' + g + '|' + l] || {}).length)); if (!has) return;
+      out.push({ t: '🏟 ผลการแข่งขัน' + sp, h: () => { const all = PRO.allMatches(); return '<div class="pro-dggrid">' + (genderOptions[sp] || []).map(g => (levelOptions[sp + '|' + g] || []).map(l => { const v = diagramSVG(sp, g, l, all); return v ? '<div class="pro-dg"><h4>' + esc((g === 'ชาย-หญิง' ? '' : g + ' ') + l) + '</h4>' + v + '</div>' : ''; }).join('')).join('') + '</div>'; } });
     });
     return out;
   }
