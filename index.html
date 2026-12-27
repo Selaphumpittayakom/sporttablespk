@@ -5482,7 +5482,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
   PRO.champIcon = 'trophy';   // 'trophy' = ถ้วยทอง | 'crown' = มงกุฎ
-  PRO.BUILD = '27/12 23:14'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 23:25'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5631,7 +5631,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   };
   const dt = (date, t) => (date && t ? new Date(date + 'T' + t + ':00') : null);
   PRO.QUEUE_DEF = { 'บาสเกตบอล': 2, 'เปตอง': 4 };   // ค่าเริ่มต้นจำนวนสนาม (กรรมการปรับได้ 1-4)
-  PRO.courtN = sp => Math.max(1, Math.min(4, parseInt((PRO.courts || {})['n|' + sp], 10) || PRO.QUEUE_DEF[sp] || 1));
+  PRO.COURT_MAX = { 'บาสเกตบอล': 2, 'เปตอง': 4 };   // จำนวนสนามสูงสุดที่มีจริงของแต่ละกีฬา
+  PRO.courtN = sp => Math.max(1, Math.min(PRO.COURT_MAX[sp] || 4, parseInt((PRO.courts || {})['n|' + sp], 10) || PRO.QUEUE_DEF[sp] || 1));
   PRO.courtKey = m => 'c|' + m.sport + '|' + m.id;
   PRO.courtOf = m => { if (m.fin) return 0; const c = parseInt((PRO.courts || {})[PRO.courtKey(m)], 10); return c >= 1 && c <= PRO.courtN(m.sport) ? c : 0; };
   PRO.allMatches = function () {
@@ -6185,12 +6186,15 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       const m = mine.find(x => PRO.courtOf(x) === c);
       cells += '<div class="pro-court' + (m ? ' busy' : '') + '"><b>สนามที่ ' + c + '</b>' + (m ? '<div class="pro-court-t">' + chip(m.A) + ' <i>vs</i> ' + chip(m.B) + '</div><div class="pro-muted">กำลังแข่ง • บันทึกผลแล้วสนามจะว่างเอง</div>' : '<div class="pro-court-t pro-muted">ว่าง — เลือกคู่ลงสนามจากรายการด้านล่าง</div>') + '</div>';
     }
-    return '<div class="pro-courtbar"><div class="pro-courtbar-h"><b>🏟 สนามที่ใช้แข่งตอนนี้</b><span class="pro-seg pro-segn">' + [1, 2, 3, 4].map(n => '<button class="' + (n === N ? 'on' : '') + '" onclick="proCourtN(' + n + ')">' + n + '</button>').join('') + '</span><span class="pro-muted">สนาม (จอใหญ่จะแสดงเฉพาะคู่ที่ลงสนามแล้ว)</span></div><div class="pro-courts">' + cells + '</div></div>';
+    return '<div class="pro-courtbar"><div class="pro-courtbar-h"><b>🏟 สนามที่ใช้แข่งตอนนี้</b><span class="pro-seg pro-segn">' + [1, 2, 3, 4].slice(0, PRO.COURT_MAX[sp] || 4).map(n => '<button class="' + (n === N ? 'on' : '') + '" onclick="proCourtN(' + n + ')">' + n + '</button>').join('') + '</span><span class="pro-muted">สนาม (จอใหญ่จะแสดงเฉพาะคู่ที่ลงสนามแล้ว)</span></div><div class="pro-courts">' + cells + '</div></div>';
   }
+  let courtQ = Promise.resolve();
   async function courtDo(sp, body, mutate) {
     if (!isAdmin() && dataYear !== eventYear) { PRO.toast('ปีนี้ไม่ใช่ปีปัจจุบัน แก้ไม่ได้', 'err'); return; }
     const snap = Object.assign({}, PRO.courts); mutate(PRO.courts); PRO.courtTouch = Date.now(); render(); PRO.refresh();
-    const j = await send(Object.assign({ action: 'courtOp', sport: sp, year: dataYear }, body));
+    const run = () => send(Object.assign({ action: 'courtOp', sport: sp, year: dataYear }, body));
+    const prev = courtQ; let done; courtQ = new Promise(r => { done = r; }); await prev;   // ส่งทีละคำสั่งตามลำดับที่กด (กันคำสั่งสลับลำดับกันบนเน็ต)
+    let j; try { j = await run(); if (j && j.error === 'court' && body.op === 'assign') { const sj = await send({ action: 'courtOp', sport: sp, year: dataYear, op: 'setN', n: PRO.courtN(sp) }); if (sj && sj.ok) j = await run(); } } finally { done(); }
     lastSheetWriteAt = Date.now();
     if (!j || !j.ok) { PRO.courts = snap; PRO.courtTouch = 0; PRO.toast('❌ ' + (j && j.error === 'unknown' ? 'Apps Script ยังเป็นรุ่นเก่า — ให้แอดมิน Deploy รุ่นใหม่ก่อนใช้ระบบสนาม' : PRO.errText(j && j.error)), 'err'); render(); PRO.refresh(); return; }
     PRO.courtTouch = Date.now();
@@ -6198,6 +6202,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   }
   window.proCourtN = function (n) {
     const sp = resSport; if (!isQueue(sp) || n === PRO.courtN(sp)) return;
+    if (n > (PRO.COURT_MAX[sp] || 4)) return;
     const busy = PRO.allMatches().filter(m => m.sport === sp && !m.fin && PRO.courtOf(m) > n);
     if (busy.length) { PRO.toast('ลดเหลือ ' + n + ' สนามไม่ได้ — สนามที่ ' + PRO.courtOf(busy[0]) + ' ยังมีคู่แข่งอยู่', 'err'); return; }
     return courtDo(sp, { op: 'setN', n: n }, c => { c['n|' + sp] = String(n); });
@@ -6255,7 +6260,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   PRO.send = send;
   PRO.athEvents = athEvents; PRO.isAdminRes = isAdmin; PRO.resSportBar = sports => '<label class="pro-lbl">กีฬา <select onchange="proResSport(this.value)">' + sports.map(sp => '<option' + (sp === resSport ? ' selected' : '') + '>' + esc(sp) + '</option>').join('') + '</select></label>';
   const ERR = { locked: '🔒 ถูกล็อกโดยแอดมิน ไม่สามารถแก้ไขได้ในตอนนี้ (ถ้ารีเซ็ตปี ให้ปลดล็อกปีนั้นก่อน)', year: 'ปีไม่ถูกต้อง', post: 'บัญชีนี้ดูแลจุดอื่นของกรีฑา', order: 'ต้องทำขั้นตอนก่อนหน้าให้ครบก่อน', team: 'คณะสีนี้เลือกไม่ได้ (ไม่ได้ลงแข่ง/โดนฟาล์ว)', award: 'ยังมอบรางวัลไม่ครบ', lane: 'ช่องวิ่งไม่ถูกต้อง', op: 'คำสั่งไม่ถูกต้อง', auth: 'สิทธิ์ไม่ถูกต้อง (PIN เปลี่ยนหรือบัญชีถูกปิด) ลองเข้าสู่ระบบใหม่', sport: 'บัญชีนี้ไม่ได้ดูแลกีฬานี้', downstream: 'แก้ไม่ได้ เพราะคู่ถัดไปบันทึกผลแล้ว (ให้แอดมินแก้)', notcontender: 'ผู้ชนะต้องเป็นหนึ่งในสองทีมของคู่นี้', network: 'ส่งข้อมูลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง', clear: 'ไม่มีสิทธิ์ล้างผลรอบถัดไป', limit: 'ประกาศครบ 5 รายการแล้ว กรุณาถอนอันเก่าก่อน', owner: 'แก้/ลบได้เฉพาะประกาศของตัวเอง', empty: 'กรุณาพิมพ์ข้อความ' };
-  Object.assign(ERR, { courtbusy: 'สนามนี้ยังมีคู่แข่งอยู่ (ยังไม่บันทึกผล) เลือกสนามอื่นหรือบันทึกผลคู่นั้นก่อน', court: 'เลขสนามไม่ถูกต้อง', noteams: 'คู่นี้ยังไม่มีทีมครบ', finished: 'คู่นี้แข่งจบแล้ว' });
+  Object.assign(ERR, { courtbusy: 'สนามนี้ยังมีคู่แข่งอยู่ (ยังไม่บันทึกผล) เลือกสนามอื่นหรือบันทึกผลคู่นั้นก่อน', court: 'เลขสนามเกินจำนวนสนามที่ตั้งไว้ — กดเลือกจำนวนสนามด้านบนอีกครั้งแล้วลองใหม่', noteams: 'คู่นี้ยังไม่มีทีมครบ', finished: 'คู่นี้แข่งจบแล้ว' });
   PRO.errText = e => ERR[e] || ('เกิดข้อผิดพลาด (' + e + ')');
 
   window.proResSave = async function (k) {
