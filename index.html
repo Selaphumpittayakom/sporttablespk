@@ -4110,6 +4110,16 @@ html.pro-tkhide #pro-ticker{display:none!important}html.pro-tkhide.pro-tk body{p
 .pro-bk-row:not(.pro-bk-final)>b{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.15;white-space:nowrap}
 .pro-bk-row b .pro-pen{width:auto;font-size:.62em;margin-top:1px;white-space:nowrap}
 .pro-bk-row:not(.pro-bk-final)>.pro-win{grid-column:2/-1;margin-left:0;justify-self:end}
+
+.pro-chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.pro-tchip{flex:1 1 30%;min-width:84px;padding:12px 6px;border-radius:10px;border:2px solid var(--c,#94a3b8);background:#fff;color:var(--c,#334155);font-weight:700;font-size:15px;cursor:pointer;touch-action:manipulation;transition:none}
+.pro-tchip.on{background:var(--c,#334155);color:#fff}.pro-tchip:active{transform:scale(.96)}.pro-tchip:disabled{opacity:.25;border-style:dashed}
+.pro-tchip.none{--c:#64748b;flex-basis:100%;padding:8px}
+.pro-lane-pick{flex-direction:column;align-items:stretch}.pro-lane-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pro-rep{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:700;color:#166534;background:#dcfce7;border-radius:999px;padding:6px 12px;cursor:pointer}.pro-rep.no{color:#92400e;background:#fef3c7}
+.pro-rep input{width:22px;height:22px;accent-color:#16a34a}
+.pro-ath-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.pro-ath-hint{text-align:center;margin-bottom:6px}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -5425,7 +5435,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 19:11'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 19:41'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -6320,7 +6330,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   let station = '', manual = {}, mode = 'flow', busy = false;
   const isAdm = () => PRO.isAdminRes();
   const myPost = () => (isAdm() ? '' : ((PRO.ref && PRO.ref.post) || ''));
-  const emptySt = () => ({ s: 0, l: ['', '', '', '', '', ''], late: {}, f: {}, p: ['', '', ''], a: [0, 0, 0] });
+  const emptySt = () => ({ s: 0, l: ['', '', '', '', '', ''], late: {}, f: {}, p: ['', '', ''], a: [0, 0, 0], r: null, w: {} });
   const getSt = id => Object.assign(emptySt(), PRO.athf[id] || {});
   const evs = () => PRO.athEvents();
   const evName = e => e.name + ' ' + e.gender + (e.level ? ' ' + e.level : '');
@@ -6363,21 +6373,51 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
 
   const head = (ev, st, stn) => '<div class="pro-ath-head"><b>' + stn.ic + ' จุด ' + stn.n + ' ' + stn.t + '</b> • ' + esc(evName(ev)) + ' <span class="pro-badge pro-b-' + (st.s >= 4 ? 'done' : 'tbd') + '">' + stageTxt(st.s) + '</span>'
     + (st.s > stn.need ? '<div class="pro-muted">ส่งต่อไปจุดถัดไปแล้ว — ยังแก้ไขข้อมูลได้ ระบบจะอัปเดตให้ทุกจุดทันที</div>' : '') + '</div>';
-  function laneOpts(st, lane) {
-    const used = st.l.filter((v, i) => v && v !== 'none' && i !== lane - 1), cv = st.l[lane - 1];
-    return '<option value="">— เลือกคณะสี —</option><option value="none"' + (cv === 'none' ? ' selected' : '') + '>ไม่มีนักกีฬา</option>' + teamIds.filter(t => used.indexOf(t) === -1).map(t => '<option value="' + t + '"' + (cv === t ? ' selected' : '') + '>' + esc(teamData[t].name) + '</option>').join('');
+  const lanesFor = (st, i) => { const v = st.l[i]; return v && v !== 'none' ? v : ''; };
+  function laneChips(ev, st, ln) {
+    const used = st.l.filter((v, i) => v && v !== 'none' && i !== ln - 1), cv = st.l[ln - 1];
+    return '<div class="pro-chips">' + teamIds.map(t => {
+      const on = cv === t, dis = !on && used.indexOf(t) !== -1;
+      return '<button type="button" class="pro-tchip' + (on ? ' on' : '') + '" style="--c:' + teamData[t].color + '"' + (dis ? ' disabled' : '') + ' onclick="proAthLane(\'' + ev.id + '\',' + ln + ',\'' + (on ? '' : t) + '\')">' + esc(teamData[t].name) + '</button>';
+    }).join('') + '<button type="button" class="pro-tchip none' + (cv === 'none' ? ' on' : '') + '" onclick="proAthLane(\'' + ev.id + '\',' + ln + ',\'' + (cv === 'none' ? '' : 'none') + '\')">ไม่มีนักกีฬา</button></div>';
   }
+  window.proAthLane = (id, ln, v) => proAthOp(id, 'lane', { lane: ln, v: v });
+  window.proAthRep = (id, ln, on) => proAthOp(id, 'rep', { lane: ln, on: on });
+  window.proAthRandom = (id) => {
+    const st = getSt(id), cur = st.l.slice();
+    // สุ่มเฉพาะช่องที่ยังไม่ได้ลง (ช่องที่เลือกไว้แล้วคงเดิม) — ถ้าทุกช่องมีค่าแล้ว สุ่มใหม่ทั้งหมด
+    const keep = cur.some(v => !v) ? cur : ['', '', '', '', '', ''];
+    const pool = teamIds.filter(t => keep.indexOf(t) === -1);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const L = keep.map(v => v || pool.shift() || 'none'), R = L.map(() => 0);
+    keep.forEach((v, i) => { if (v && v !== 'none' && st.r && st.r[i]) R[i] = 1; });
+    proAthOp(id, 'lanes', { l: L, r: R, auto: true }); PRO.toast('🎲 สุ่มช่องวิ่งแล้ว — ติ๊กนักกีฬาที่มารายงานตัว');
+  };
+  window.proAthClear = (id) => proAthOp(id, 'lanes', { l: ['', '', '', '', '', ''], r: null });
+  window.proAthSend1 = async (id) => {
+    const st = getSt(id), miss = st.r ? st.l.filter((v, i) => v && v !== 'none' && !st.r[i]).length : 0;
+    if (miss && !(await PRO.confirm('มี ' + miss + ' ช่องที่ยังไม่ได้ติ๊กรายงานตัว จะถือว่ายังไม่มา (ช่องนั้นจะว่าง) ส่งเข้าจุดออกตัวเลยหรือไม่?', 'ส่งต่อ'))) return;
+    proAthOp(id, 'send1', {});
+  };
   function pCheckin(ev, st, stn) {
-    const full = st.l.every(v => v);
-    return head(ev, st, stn) + '<div class="pro-lanes">' + st.l.map((v, i) => { const ln = i + 1, t = v && v !== 'none' ? v : '';
-      return '<div class="pro-lane" style="' + (t ? 'border-left:8px solid ' + teamData[t].color : '') + '"><b>ช่อง ' + ln + '</b><select onchange="proAthOp(\'' + ev.id + '\',\'lane\',{lane:' + ln + ',v:this.value})">' + laneOpts(st, ln) + '</select>' + (st.late && st.late[ln] ? '<span class="pro-badge pro-b-live">มาช้า</span>' : '') + '</div>'; }).join('') + '</div>'
-      + '<div class="pro-center">' + (st.s >= 1 ? '<span class="pro-muted">ส่งเข้าจุดออกตัวแล้ว • ถ้ามีคนมาช้าให้เลือกคณะสีในช่องที่ว่างได้เลย</span>' : '<button class="pro-btn pro-btn-go" ' + (full ? '' : 'disabled ') + 'onclick="proAthOp(\'' + ev.id + '\',\'send1\',{})">➡️ ส่งนักกีฬาเข้าจุดออกตัว</button>' + (full ? '' : '<div class="pro-muted">ต้องเลือกให้ครบทั้ง 6 ช่อง (ช่องไม่มีนักกีฬาเลือก "ไม่มีนักกีฬา")</div>')) + '</div>';
+    const full = st.l.every(v => v), sent = st.s >= 1, W = st.w || {};
+    const miss = !sent && st.r ? st.l.filter((v, i) => v && v !== 'none' && !st.r[i]).length : 0;
+    const tools = sent ? '' : '<div class="pro-ath-tools"><button class="pro-btn pro-btn-go" onclick="proAthRandom(\'' + ev.id + '\')">🎲 สุ่มอัตโนมัติ</button><button class="pro-btn pro-btn-s" onclick="proAthClear(\'' + ev.id + '\')">🧹 ล้างทุกช่อง</button></div><div class="pro-muted pro-ath-hint">แตะสีคณะเพื่อลงช่อง หรือกดสุ่มอัตโนมัติ แล้วติ๊ก ✅ คนที่มารายงานตัวแล้ว</div>';
+    const lane = (v, i) => {
+      const ln = i + 1, t = v && v !== 'none' ? v : '', wt = W[ln];
+      if (sent && wt) return '<div class="pro-lane off" style="border-left:8px solid ' + teamData[wt].color + '"><b>ช่อง ' + ln + '</b>' + PRO.chip(wt) + '<span class="pro-badge">ยังไม่รายงานตัว</span><button class="pro-btn pro-btn-go pro-btn-s" onclick="proAthLane(\'' + ev.id + '\',' + ln + ',\'' + wt + '\')">✅ มาแล้ว</button>' + laneChips(ev, st, ln) + '</div>';
+      const rep = !sent && t ? '<label class="pro-rep' + (st.r && !st.r[i] ? ' no' : '') + '"><input type="checkbox"' + ((st.r ? st.r[i] : 1) ? ' checked' : '') + ' onchange="proAthRep(\'' + ev.id + '\',' + ln + ',this.checked)"> ' + ((st.r ? st.r[i] : 1) ? 'รายงานตัวแล้ว' : 'ยังไม่มารายงานตัว') + '</label>' : '';
+      return '<div class="pro-lane pro-lane-pick" style="' + (t ? 'border-left:8px solid ' + teamData[t].color : '') + '"> <div class="pro-lane-top"><b>ช่อง ' + ln + '</b>' + (t ? PRO.chip(t) + (sent && st.late && st.late[ln] ? '<span class="pro-badge pro-b-live">มาช้า</span>' : '') : '<span class="pro-muted">' + (v === 'none' ? 'ไม่มีนักกีฬา' : 'แตะสีเพื่อลงช่อง') + '</span>') + rep + '</div>' + laneChips(ev, st, ln) + '</div>';
+    };
+    return head(ev, st, stn) + tools + '<div class="pro-lanes">' + st.l.map(lane).join('') + '</div>'
+      + '<div class="pro-center">' + (sent ? '<span class="pro-muted">ส่งเข้าจุดออกตัวแล้ว • ถ้ามีคนมาช้าให้แตะสีคณะในช่องที่ว่างได้เลย (แก้ช่องได้ตลอด)</span>' : '<button class="pro-btn pro-btn-go" ' + (full ? '' : 'disabled ') + 'onclick="proAthSend1(\'' + ev.id + '\')">➡️ ส่งนักกีฬาเข้าจุดออกตัว</button>' + (full ? (miss ? '<div class="pro-muted">⚠️ ยังไม่ได้ติ๊กรายงานตัว ' + miss + ' ช่อง — จะถือว่ายังไม่มา</div>' : '') : '<div class="pro-muted">ต้องลงให้ครบทั้ง 6 ช่อง (ช่องที่ไม่มีนักกีฬาแตะ "ไม่มีนักกีฬา")</div>')) + '</div>';
   }
   function pStart(ev, st, stn) {
     const rows = st.l.map((v, i) => ({ ln: i + 1, t: v })), act = rows.filter(r => r.t && r.t !== 'none');
     return head(ev, st, stn) + (st.s < 1 ? '<div class="pro-warn">รายการนี้ยังไม่ถูกส่งมาจากจุดรายงานตัว</div>' : '') + '<div class="pro-muted">ไม่ต้องกดอะไรถ้านักกีฬาออกตัวปกติ — กด "ฟาล์ว" เฉพาะช่องที่ผิดกติกาตอนออกตัว</div><div class="pro-lanes">' + rows.map(r => {
       if (!r.t) return '<div class="pro-lane off"><b>ช่อง ' + r.ln + '</b><span class="pro-muted">ยังไม่ได้ลงช่อง</span></div>';
-      if (r.t === 'none') return '<div class="pro-lane off"><b>ช่อง ' + r.ln + '</b><span class="pro-muted">ไม่มีนักกีฬา</span></div>';
+      if (r.t === 'none') { const wt = st.w && st.w[r.ln] && teamData[st.w[r.ln]] ? st.w[r.ln] : '';   // ช่องว่าง: นักกีฬาข้ามมาจุดออกตัวเลยก็ลงช่องได้ที่นี่
+        return '<div class="pro-lane pro-lane-pick off"' + (wt ? ' style="border-left:8px solid ' + teamData[wt].color + '"' : '') + '><div class="pro-lane-top"><b>ช่อง ' + r.ln + '</b>' + (wt ? PRO.chip(wt) + '<span class="pro-badge">ยังไม่รายงานตัว</span><button class="pro-btn pro-btn-go pro-btn-s" onclick="proAthLane(\'' + ev.id + '\',' + r.ln + ',\'' + wt + '\')">✅ มาแล้ว</button>' : '<span class="pro-muted">ว่าง — ถ้ามีนักกีฬามาถึง แตะสีคณะได้เลย</span>') + '</div>' + laneChips(ev, st, r.ln).replace(/<button type="button" class="pro-tchip none[^>]*>[^<]*<\/button>/, '') + '</div>'; }
       const f = st.f && st.f[r.ln] !== undefined && st.f[r.ln] !== null && st.f[r.ln] !== false, note = typeof st.f[r.ln] === 'string' ? st.f[r.ln] : '';
       return '<div class="pro-lane' + (f ? ' foul' : '') + '" style="border-left:8px solid ' + teamData[r.t].color + '"><b>ช่อง ' + r.ln + '</b>' + PRO.chip(r.t) + (st.late && st.late[r.ln] ? '<span class="pro-badge pro-b-live">มาช้า</span>' : '')
         + '<button class="pro-btn pro-btn-s' + (f ? ' pro-btn-bad' : '') + '" onclick="proAthFoul(\'' + ev.id + '\',' + r.ln + ',' + (f ? 'false' : 'true') + ')">' + (f ? '↩ ยกเลิกฟาล์ว' : '🚩 ฟาล์ว') + '</button>'
@@ -6401,14 +6441,25 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
 
   window.proAthFoul = (id, lane, on, note) => proAthOp(id, 'foul', { lane: lane, on: !!on, note: note || '' });
   let chain = Promise.resolve();
+  // อัปเดตหน้าจอทันที (ไม่รอเซิร์ฟเวอร์) — ถ้าเซิร์ฟเวอร์ปฏิเสธจะดึงค่าจริงกลับมา
+  function optimistic(id, op, x) {
+    const had = !!PRO.athf[id], old = PRO.athf[id], st = JSON.parse(JSON.stringify(getSt(id))); st.w = st.w || {};
+    if (op === 'lane') { st.l[x.lane - 1] = x.v; if (st.r) st.r[x.lane - 1] = x.v && x.v !== 'none' ? 1 : 0; delete st.w[x.lane]; Object.keys(st.w).forEach(k => { if (st.w[k] === x.v) delete st.w[k]; }); if (st.s >= 1 && x.v && x.v !== 'none') (st.late = st.late || {})[x.lane] = 1; }
+    else if (op === 'lanes') { st.l = x.l.slice(); st.r = x.r ? x.r.slice() : null; st.w = {}; st.late = {}; }
+    else if (op === 'rep') { if (!st.r) st.r = st.l.map(v => (v && v !== 'none' ? 1 : 0)); st.r[x.lane - 1] = x.on ? 1 : 0; }
+    else return null;
+    PRO.athf = Object.assign({}, PRO.athf); PRO.athf[id] = st; PRO.refresh();
+    return { had: had, st: old };
+  }
   window.proAthOp = (id, op, extra) => (chain = chain.then(() => athOp(id, op, extra)).catch(() => { busy = false; }));
   async function athOp(id, op, extra) {
     if (!isAdm() && dataYear !== eventYear) { PRO.toast('ปีนี้ไม่ใช่ปีปัจจุบัน บันทึกไม่ได้', 'err'); return; }
     const ev = evs().find(e => e.id === id); if (!ev) return;
     busy = true; localChangeCounter++; (PRO.athTouch = PRO.athTouch || {})[id] = Date.now();
+    const prev = optimistic(id, op, extra);
     const j = await PRO.send(Object.assign({ action: 'athFlow', year: dataYear, id: id, op: op, title: 'กรีฑา ' + evName(ev) }, extra));
     lastSheetWriteAt = Date.now(); busy = false;
-    if (!j || !j.ok) { PRO.toast('❌ ' + PRO.errText(j && j.error), 'err'); PRO.refresh(); return; }
+    if (!j || !j.ok) { PRO.toast('❌ ' + PRO.errText(j && j.error), 'err'); if (prev) { PRO.athf = Object.assign({}, PRO.athf); if (prev.had) PRO.athf[id] = prev.st; else delete PRO.athf[id]; } PRO.refresh(); return; }
     PRO.athTouch[id] = Date.now(); PRO.athf = Object.assign({}, PRO.athf); PRO.athf[id] = j.st;
     if (lastSheetData) { const k = '__athf__||~' + dataYear, o = lastSheetData[k] = Object.assign({}, lastSheetData[k] || {}); o[id] = JSON.stringify(j.st); }
     if (typeof j.athl === 'string') {
