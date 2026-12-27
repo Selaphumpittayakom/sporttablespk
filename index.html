@@ -5490,7 +5490,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
   PRO.champIcon = 'trophy';   // 'trophy' = ถ้วยทอง | 'crown' = มงกุฎ
-  PRO.BUILD = '27/12 23:52'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 23:59'; PRO.NEED_SRV = '2026-12-27.4'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -6222,7 +6222,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const prev = courtQ; let done; courtQ = new Promise(r => { done = r; }); await prev;   // ส่งทีละคำสั่งตามลำดับที่กด (กันคำสั่งสลับลำดับกันบนเน็ต)
     let j; try { j = await run(); if (j && j.error === 'court' && body.op === 'assign') { const sj = await send({ action: 'courtOp', sport: sp, year: dataYear, op: 'setN', n: PRO.courtN(sp) }); if (sj && sj.ok) j = await run(); } } finally { done(); }
     lastSheetWriteAt = Date.now();
-    if (!j || !j.ok) { PRO.courts = snap; PRO.courtTouch = 0; PRO.toast('❌ ' + (j && j.error === 'unknown' ? 'Apps Script ยังเป็นรุ่นเก่า — ให้แอดมิน Deploy รุ่นใหม่ก่อนใช้ระบบสนาม' : PRO.errText(j && j.error)), 'err'); render(); PRO.refresh(); return; }
+    if (!j || !j.ok) { PRO.courts = snap; PRO.courtTouch = 0; PRO.toast('❌ ' + (j && (j.error === 'unknown' || (j.error === 'sport' && (isAdmin() || !PRO.ref.sports.length || PRO.ref.sports.indexOf(sp) !== -1))) ? 'Apps Script ยังเป็นรุ่นเก่า (ไม่รู้จักสนามของกีฬานี้) — Deploy โค้ดรุ่นล่าสุดก่อนใช้ระบบสนาม' : PRO.errText(j && j.error)), 'err'); render(); PRO.refresh(); return; }
     PRO.courtTouch = Date.now();
     if (lastSheetData) lastSheetData['__courts__||~' + dataYear] = Object.assign({}, PRO.courts);
   }
@@ -6261,7 +6261,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     let list = all.filter(m => filter === 'all' || (filter === 'done' ? m.fin : (!m.fin && m.A && m.B)));
     const hasDraw = all.some(m => m.A || m.B);
     const cpanel = isQueue(resSport) ? courtPanel(resSport, all) : '';
-    PRO.setHTMLKeep(body, warnYear + lockMsg + (isQueue(resSport) ? PRO.srvWarnHTML() : '') + '<fieldset class="pro-fs"' + (lockMsg ? ' disabled' : '') + '><div class="pro-resbar"><label class="pro-lbl">กีฬา <select onchange="proResSport(this.value)">' + sports.map(sp => '<option' + (sp === resSport ? ' selected' : '') + '>' + esc(sp) + '</option>').join('') + '</select></label>'
+    PRO.setHTMLKeep(body, warnYear + lockMsg + (isQueue(resSport) ? (!PRO.srvInfo || Date.now() - PRO.srvInfo.at > 120000 ? (PRO.srvCheck().then(() => PRO.refresh()), '') : PRO.srvWarnHTML()) : '') + '<fieldset class="pro-fs"' + (lockMsg ? ' disabled' : '') + '><div class="pro-resbar"><label class="pro-lbl">กีฬา <select onchange="proResSport(this.value)">' + sports.map(sp => '<option' + (sp === resSport ? ' selected' : '') + '>' + esc(sp) + '</option>').join('') + '</select></label>'
       + '<div class="pro-seg">' + [['todo', 'รอบันทึกผล (' + cnt.todo + ')'], ['all', 'ทั้งหมด (' + cnt.all + ')'], ['done', 'บันทึกแล้ว (' + cnt.done + ')']].map(f => '<button class="' + (filter === f[0] ? 'on' : '') + '" onclick="proResFilter(\'' + f[0] + '\')">' + f[1] + '</button>').join('') + '</div></div>'
       + cpanel + (list.length ? (isFixed(resSport) ? vSplit(list) : '<div class="pro-grid">' + list.map(cardHTML).join('') + '</div>') : '<div class="pro-empty">' + (!hasDraw ? 'ยังไม่มีการจับสลากของกีฬานี้' : (filter === 'todo' ? '🎉 ไม่มีคู่ที่รอบันทึกผล' : 'ไม่มีรายการ')) + '</div>') + '</fieldset>');
   }
