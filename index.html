@@ -2326,6 +2326,7 @@ function masterState(sport) {
   if (!st.items) st.items = {};
   if (st.startOnly === undefined) st.startOnly = cfg.defStartOnly;
   if (st.perDay === undefined) st.perDay = 0;
+  if (st.durSemi === undefined) st.durSemi = 0;   // ความยาวคู่รอบรอง (0 = เท่ากับรอบแรก)
   if (!(st.liveCourts >= 1)) st.liveCourts = cfg.defLive;
   return st;
 }
@@ -2418,13 +2419,13 @@ function buildMasterModel(sport) {
     const tm = timesOf(id, pos);
     return { id, pos, key: multi ? id : pos, court: masterCourtOf(sport, id, defIdx[id]), num: numOf[id] || '', g, l, p,
       round: p <= 2 ? 'แรก' : (p <= 4 ? 'รอง' : 'ชิง'), a: side(MASTER_DEFS[p][0]), b: side(MASTER_DEFS[p][1]),
-      date: p <= 2 ? tm.date : '', start: p <= 2 ? tm.start : '', end: p <= 2 ? tm.end : '', tbd: p > 2, warn: '' };
+      date: p <= 4 ? tm.date : '', start: p <= 4 ? tm.start : '', end: p <= 4 ? tm.end : '', tbd: p > 4, dur: masterDurOf(st, p), warn: '' };
   });
   const byId = {}; rows.forEach(r => { byId[r.id] = r; });
-  const endMin = r => r.start ? masterToMin(r.start) + (r.end ? masterToMin(r.end) - masterToMin(r.start) : (+st.dur || 45)) : 0;
+  const endMin = r => r.start ? masterToMin(r.start) + (r.end ? masterToMin(r.end) - masterToMin(r.start) : (r.dur || +st.dur || 45)) : 0;
   rows.forEach(r => {
     const warns = [];
-    if (r.tbd) return; // รอบรอง/ชิง: ยังไม่กำหนดวันเวลา (TBD)
+    if (r.tbd) return; // รอบชิงชนะเลิศ: จัดแยกในหน้านัดชิง (TBD)
     (MASTER_DEPS[r.p] || []).forEach(dp => {
       const dr = byId[r.g + '|' + r.l + '|' + dp];
       if (dr.pos > r.pos) warns.push('ต้องแข่งหลังคู่ที่ ' + dr.num);
@@ -2453,11 +2454,12 @@ function buildMasterModel(sport) {
 // ตัวสร้างช่วงเวลาถัดไปตามวัน/พักเที่ยง/ความยาวคู่
 function masterMakeSlotter(st) {
   const days = st.days.filter(d => d.date);
-  const dur = Math.max(1, +st.dur || 45), gap = Math.max(0, +st.gap || 0);
+  const dur0 = Math.max(1, +st.dur || 45), gap = Math.max(0, +st.gap || 0);
   const ls = masterToMin(st.lunchStart), le = masterToMin(st.lunchEnd);
   let di = 0, t = days.length ? masterToMin(days[0].start) : 0;
   return {
-    next() {
+    next(dr) {
+      const dur = Math.max(1, +dr || dur0);   // ความยาวของคู่นี้ (รอบรองอาจนานกว่า)
       while (di < days.length) {
         if (ls < le && t < le && t + dur > ls) t = le;
         if (t + dur > masterToMin(days[di].end)) { di++; if (di < days.length) t = masterToMin(days[di].start); continue; }
@@ -2472,6 +2474,10 @@ function masterMakeSlotter(st) {
 }
 // รอบคัดเลือก = รอบแรก (คู่ที่ 1-2 ของแต่ละรุ่น) — รอบรอง/ชิง ยังไม่กำหนดวันเวลา (TBD)
 function masterIsQual(id) { return +id.split('|')[2] <= 2; }
+// รอบที่จัดวัน/เวลาในตารางนี้ = รอบแรก + รอบรอง (รอบชิงชนะเลิศจัดแยกในหน้านัดชิง)
+function masterIsPlay(id) { return +id.split('|')[2] <= 4; }
+// ความยาวคู่ตามรอบ: รอบรองใช้ค่าที่ตั้งไว้ ถ้าไม่ตั้ง (0) ก็เท่ากับรอบแรก
+function masterDurOf(st, p) { return (p >= 3 && +st.durSemi > 0) ? +st.durSemi : Math.max(1, +st.dur || 45); }
 function masterAutoSchedule() {
   const sport = masterSport, cfg = masterCfg(sport), st = masterState(sport);
   const days = st.days.filter(d => d.date);
@@ -2479,12 +2485,12 @@ function masterAutoSchedule() {
   let overflow = 0;
   if (st.startOnly) {
     const ids = cfg.courts > 1 ? masterDefaultIds(sport) : masterOrderedIds(sport);
-    const perDay = +st.perDay > 0 ? +st.perDay : Math.ceil(ids.filter(masterIsQual).length / days.length);
+    const perDay = +st.perDay > 0 ? +st.perDay : Math.ceil(ids.filter(masterIsPlay).length / days.length);
     const slots = [], items = {};
     const placedInDay = {};
     let qi = -1;
     ids.forEach((id, i) => {
-      if (!masterIsQual(id)) { if (cfg.courts === 1) slots.push({}); return; }
+      if (!masterIsPlay(id)) { if (cfg.courts === 1) slots.push({}); return; }
       qi++;
       const di = Math.min(Math.floor(qi / perDay), days.length - 1);
       if (Math.floor(qi / perDay) >= days.length) overflow++;
@@ -2497,29 +2503,33 @@ function masterAutoSchedule() {
     if (cfg.courts > 1) st.items = items; else st.slots = slots;
   } else if (cfg.courts === 1) {
     const slotter = masterMakeSlotter(st), slots = [];
-    masterOrderedIds(sport).forEach(id => { if (!masterIsQual(id)) { slots.push({}); return; } const sl = slotter.next(); if (!sl) overflow++; slots.push(sl || {}); });
+    masterOrderedIds(sport).forEach(id => { if (!masterIsPlay(id)) { slots.push({}); return; } const sl = slotter.next(masterDurOf(st, +id.split('|')[2])); if (!sl) overflow++; slots.push(sl || {}); });
     st.slots = slots;
   } else {
     const slotter = masterMakeSlotter(st);
-    const remaining = masterDefaultIds(sport).filter(masterIsQual), doneAt = {}, items = {};
+    const remaining = masterDefaultIds(sport).filter(masterIsPlay), doneAt = {}, items = {};
     let si = 0;
     while (remaining.length) {
-      const sl = slotter.next();
-      if (!sl) { overflow = remaining.length; break; }
-      const placed = [];
+      // เลือกคู่ที่จะลงช่วงเวลานี้ก่อน แล้วค่อยกำหนดความยาวช่วง (ถ้ามีรอบรองรวมอยู่ ใช้ความยาวที่มากที่สุดในช่วงนั้น)
+      const placed = [], taken = new Set();
       for (let c = 1; c <= cfg.courts; c++) {
         const cand = remaining.find(id => {
+          if (taken.has(id)) return false;
           const [g, l, ps] = id.split('|');
           if (cfg.byGender && cfg.byGender[g] !== c) return false;
           if ((MASTER_DEPS[+ps] || []).some(dp => doneAt[g + '|' + l + '|' + dp] === undefined || doneAt[g + '|' + l + '|' + dp] >= si)) return false;
           if (cfg.noTeamOverlap) {
             const mine = masterKnownTeams(sport, id);
-            if (placed.some(pid => masterKnownTeams(sport, pid).some(t => mine.includes(t)))) return false;
+            if (placed.some(o => masterKnownTeams(sport, o.id).some(t => mine.includes(t)))) return false;
           }
           return true;
         });
-        if (cand) { placed.push(cand); doneAt[cand] = si; items[cand] = Object.assign({ court: c }, sl); remaining.splice(remaining.indexOf(cand), 1); }
+        if (cand) { placed.push({ id: cand, c: c }); taken.add(cand); }
       }
+      const slDur = placed.length ? Math.max.apply(null, placed.map(o => masterDurOf(st, +o.id.split('|')[2]))) : 0;
+      const sl = slotter.next(slDur || 0);
+      if (!sl) { overflow = remaining.length; break; }
+      placed.forEach(o => { doneAt[o.id] = si; items[o.id] = Object.assign({ court: o.c }, sl); remaining.splice(remaining.indexOf(o.id), 1); });
       si++;
     }
     st.items = items;
@@ -2568,7 +2578,7 @@ function masterSetCourt(id, c) {
   const me = model.rows.find(r => r.id === id);
   if (me && me.date && me.start && !st.startOnly) {
     const dur = +st.dur || 45;
-    const endOf = r => masterToMin(r.start) + (r.end ? masterToMin(r.end) - masterToMin(r.start) : dur);
+    const endOf = r => masterToMin(r.start) + (r.end ? masterToMin(r.end) - masterToMin(r.start) : (r.dur || dur));
     const other = model.rows.find(o => o !== me && o.court === +c && o.date === me.date && o.start && masterToMin(me.start) < endOf(o) && masterToMin(o.start) < endOf(me));
     if (other) st.items[other.id] = Object.assign({}, st.items[other.id] || {}, { court: me.court });
   }
@@ -2642,7 +2652,7 @@ function masterSettingsHTML(model) {
     + '<label><input type="radio" name="master-mode" ' + (st.startOnly ? 'checked' : '') + ' onchange="masterSetField(\'startOnly\',true)"> ตั้งแต่เวลา … เป็นต้นไป (กรรมการแต่ละสนามกำหนดคู่เอง)</label></div>';
   const timing = st.startOnly
     ? num('จำนวนคู่ต่อวัน (0 = แบ่งเท่าๆ กันอัตโนมัติ)', 'perDay', 'คู่')
-    : num('ความยาวแต่ละคู่', 'dur', 'นาที') + num('พักระหว่างคู่', 'gap', 'นาที')
+    : num('ความยาวแต่ละคู่', 'dur', 'นาที') + num('ความยาวคู่รอบรอง (0 = เท่ากับรอบแรก)', 'durSemi', 'นาที') + num('พักระหว่างคู่', 'gap', 'นาที')
       + '<label class="text-sm text-slate-600 mr-3">พักเที่ยง <input type="time" value="' + st.lunchStart + '" onchange="masterSetField(\'lunchStart\',this.value)" class="border rounded px-2 py-1 text-sm"> – <input type="time" value="' + st.lunchEnd + '" onchange="masterSetField(\'lunchEnd\',this.value)" class="border rounded px-2 py-1 text-sm"></label>';
   const liveNote = cfg.courts === 1 ? '<div class="mb-3">' + num('จำนวนสนามจริง (หน้ากำลังแข่ง/จอใหญ่ จะแสดงคู่ที่กำลังแข่งเท่าจำนวนนี้ และเลื่อนคิวเมื่อบันทึกผล)', 'liveCourts', 'สนาม') + '</div>' : '';
   const courtNote = cfg.courts > 1
@@ -5400,6 +5410,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
+  PRO.BUILD = '27/12 18:13';
   PRO.scores = {}; PRO.anns = {}; PRO.athl = {}; PRO.athf = {}; PRO.lock = { draw: false, refSports: false, refAth: false, sched: false }; PRO.ref = null;
   window.proDrawLocked = () => !!PRO.lock.draw;
   const thDate = PRO.thDate = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return d.getDate() + ' ' + TH_MONTHS_SHORT[d.getMonth()] + ' ' + String((d.getFullYear() + 543) % 100).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.'; };
@@ -5529,7 +5540,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       let model; try { model = buildMasterModel(sp); } catch (e) { return; }
       model.rows.forEach(r => {
         const m = PRO.matchInfo(sp, r.g, r.l, r.p);
-        m.aName = r.a.name; m.bName = r.b.name; m.num = r.num; m.court = r.court; m.courtName = (model.cfg.names[r.court - 1] || ''); m.date = r.date; m.start = r.start; m.end = r.end; m.warn = r.warn; m.startOnly = !!model.st.startOnly; m.dur = +model.st.dur || 45;
+        m.aName = r.a.name; m.bName = r.b.name; m.num = r.num; m.court = r.court; m.courtName = (model.cfg.names[r.court - 1] || ''); m.date = r.date; m.start = r.start; m.end = r.end; m.warn = r.warn; m.startOnly = !!model.st.startOnly; m.dur = r.dur || +model.st.dur || 45;
         m.s = dt(r.date, r.start);
         m.e = r.end ? dt(r.date, r.end) : (m.s && !m.startOnly ? new Date(m.s.getTime() + m.dur * 60000) : null);
         m.status = PRO.statusOf(m); m.pos = r.pos;
@@ -5550,6 +5561,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     now = now || PRO.now();
     if (m.fin) return 'done';
     if (!m.s) return 'tbd';
+    if (!(m.A && m.B)) return 'tbd';   // ยังไม่รู้คู่แข่ง (รอผลรอบก่อนหน้า) ยังไม่ถือว่ากำลังแข่ง/ถัดไป
     if (now < m.s) return 'next';
     if (m.e) return now < m.e ? 'live' : 'overdue';
     return now.toDateString() === m.s.toDateString() ? 'live' : 'overdue';
@@ -6417,7 +6429,11 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     if (year === dataYear) { PRO.lock = Object.assign({}, PRO.lock); (name === 'all' ? LALL : [name]).forEach(n => { PRO.lock[n] = on; }); }
     if (lastSheetData) { const o = lastSheetData['__lock__||~' + year] = Object.assign({}, lastSheetData['__lock__||~' + year] || {}); (name === 'all' ? LALL : [name]).forEach(n => { if (on) o[n] = '1'; else delete o[n]; }); }
     proApplyDrawLock(); PRO.refresh();
-    B.step = 3; PRO.lockLive = null; R(); PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); end(1800);
+    B.step = 3; PRO.lockLive = null; R();
+    setTimeout(async () => {   // ตรวจซ้ำหลังบันทึก 3 วินาที: ถ้าค่าล็อกเปลี่ยนไปเอง แสดงว่ามีหน้า/เครื่องอื่นมาแก้ทับ
+      try { const d2 = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json(), l2 = (d2 || {})['__lock__||~' + year] || {};
+        if (!(name === 'all' ? LALL : [name]).every(n => (l2[n] === '1') === on)) { PRO.toast('⚠️ ค่าล็อกถูกเปลี่ยนกลับหลังบันทึก — มีหน้า/เครื่องอื่นหรือรุ่นเก่ากดทับ ดูประวัติในแท็บล็อก', 'err'); PRO.lockLive = null; R(); } } catch (e) { /* ข้าม */ } }, 3000);
+    PRO.toast(on ? '🔒 ล็อก' + LNAME[name] + ' ปี ' + year + ' แล้ว' : '🔓 ปลดล็อกแล้ว'); end(1800);
   };
   const oldUI = window.proRefreshUI;
   window.proRefreshUI = function () { if (oldUI) oldUI.apply(this, arguments); proApplyDrawLock(); };
@@ -6704,7 +6720,8 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       const old = data['__lock__||']; if (old && Object.keys(old).length) by['(ไม่ระบุปี)'] = old;
       const cnt = {}; try { const ys = groupByYear(data); Object.keys(ys).forEach(y => { const n = Object.keys(ys[y]).filter(b => b.indexOf('__') !== 0 && Object.keys(ys[y][b] || {}).length).length; if (n) cnt[y] = n; }); } catch (e) { /* ข้าม */ }   // รวมข้อมูลเก่าที่ไม่มีปีกำกับเข้าปี 2569 เหมือนที่แอปใช้จริง
       let legacy = 0; Object.keys(data).forEach(k => { if (k.indexOf('__') !== 0 && !/~\d{4}$/.test(k) && Object.keys(data[k] || {}).length) legacy++; });
-      PRO.lockLive = { at: new Date(), by: by, rows: Object.keys(data).length, cnt: cnt, legacy: legacy };
+      let hist = []; try { const lj = await apiGet('action=log&limit=300'); if (lj && lj.ok) hist = (lj.entries || []).filter(e => e.action === 'setLock').slice(0, 6); } catch (e) { /* ข้าม */ }
+      PRO.lockLive = { at: new Date(), by: by, rows: Object.keys(data).length, cnt: cnt, legacy: legacy, hist: hist };
       if (lastSheetData) { Object.keys(lastSheetData).forEach(k => { if (/^__lock__\|\|~\d{4}$/.test(k) && !by[k.slice(-4)]) delete lastSheetData[k]; }); Object.keys(by).forEach(y => { if (/^\d{4}$/.test(y)) lastSheetData['__lock__||~' + y] = by[y]; }); }   // ปีที่ชีตไม่มีล็อก ต้องลบค่าเก่าค้างออก
     } catch (e) { PRO.lockLive = { err: true, at: new Date() }; }
     lockFetching = false; render();
@@ -6716,6 +6733,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const LV = PRO.lockLive, L = (LV && LV.by) ? (LV.by[lockYear] || {}) : ((lastSheetData && lastSheetData['__lock__||~' + lockYear]) || {});   // อ่านสดจากชีตแล้ว ใช้ค่าสดเท่านั้น ห้ามย้อนไปใช้ข้อมูลเก่าในเครื่อง
     const NM = { draw: 'จับสลาก', sched: 'โปรแกรม', refSports: 'กรรมการกีฬา', refAth: 'กรรมการกรีฑา' };
     const live = '<div class="pro-muted" style="margin:6px 0">' + (LV && LV.busy ? '⏳ กำลังอ่านสถานะล็อกสดจากชีต…' : LV && LV.err ? '⚠️ อ่านชีตไม่สำเร็จ — สถานะที่เห็นอาจเก่า ลองกดตรวจสอบอีกครั้ง' : LV && LV.by ? '✅ อ่านจากชีตเมื่อ ' + LV.at.toLocaleTimeString('th-TH') + ' — แถวล็อกที่มีอยู่จริง: ' + (Object.keys(LV.by).sort().map(y => 'ปี ' + y + ' = ' + (Object.keys(LV.by[y]).filter(n => LV.by[y][n] === '1').map(n => NM[n] || n).join(', ') || 'ไม่มี')).join(' · ') || 'ไม่มีแถวล็อกเลย') : 'ยังไม่ได้ตรวจจากชีต') + ' <button class="pro-btn" ' + (PRO.lockBusy ? 'disabled' : '') + ' onclick="proLockCheck()">🔄 ตรวจสอบจากชีต</button></div>';
+    const hist = LV && LV.hist && LV.hist.length ? '<div class="pro-muted" style="margin:6px 0"><b>ประวัติการล็อก/ปลดล็อกล่าสุด (จากเซิร์ฟเวอร์):</b><br>' + LV.hist.map(e => esc(PRO.thDate(e.time)) + ' — ' + esc(e.who || '') + ' ' + esc(e.summary || '')).join('<br>') + '</div>' : (LV && LV.by ? '<div class="pro-muted" style="margin:6px 0">ยังไม่มีประวัติการล็อก/ปลดล็อกในบันทึกของเซิร์ฟเวอร์</div>' : '');
     if (!LV && !lockFetching) setTimeout(() => { if (tab === 'lock' && !PRO.lockLive) proLockCheck(); }, 50);
     const LB = PRO.lockBusy, STEPS = ['ส่งคำสั่งไปเซิร์ฟเวอร์', 'ตรวจสอบกลับจากชีต', 'อัปเดตหน้าจอ'];
     const prog = n => { if (!LB || LB.name !== n || LB.year !== lockYear) return ''; const pct = LB.err ? 100 : Math.round((LB.step / 3) * 100);
@@ -6729,7 +6747,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       + (function () { if (LV && LV.cnt) return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(LV.cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + LV.cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '') + (y === '2569' && LV.legacy ? ' (รวมข้อมูลรุ่นเก่า ' + LV.legacy + ' ประเภท ที่ไม่มีปีกำกับ)' : '')).join(' · ') || 'ยังไม่มี') + '</div>';
         const cnt = {}; Object.keys(lastSheetData || {}).forEach(k => { const m = /^([^|]*)\|[^|]*\|[^~]*~(\d{4})$/.exec(k); if (m && m[1].indexOf('__') !== 0 && Object.keys(lastSheetData[k] || {}).length) cnt[m[2]] = (cnt[m[2]] || 0) + 1; });
         return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '')).join(' · ') || 'ยังไม่มี') + '</div>'; })()
-      + live
+      + live + hist + '<div class="pro-muted" style="margin:4px 0">รุ่นโค้ดหน้านี้: ' + esc(PRO.BUILD) + '</div>'
       + allRow
       + row('draw', 'ข้อมูลการจับสลาก', 'ล็อกแล้วสุ่ม/ลาก/ล้าง/รีเซ็ตสายไม่ได้ (รวมการสุ่มอัตโนมัติ)')
       + row('sched', 'โปรแกรมการแข่งขัน', 'ล็อกตารางโปรแกรมรอบคัดเลือก/นัดชิง (วัน เวลา สนาม ลำดับคู่) แก้ไขไม่ได้')
