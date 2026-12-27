@@ -4001,7 +4001,10 @@ html.pro-tk body{padding-top:calc(1rem + 36px)!important}
 #pro-who button{color:#b91c1c;text-decoration:underline;font-size:14px}
 /* จอใหญ่ */
 #pro-big{position:fixed;inset:0;z-index:95;background:#0b1220;color:#fff;display:none;flex-direction:column}
-html.pro-tk #pro-big{padding-top:36px}
+.pro-tkbig{display:none;flex:none;align-items:center;height:clamp(44px,4.6vw,76px);background:#b91c1c;color:#fff;font-size:clamp(20px,2.4vw,40px);overflow:hidden;font-weight:600}
+.pro-tkbig .pro-tk-label{padding:0 18px}
+html.pro-bigon #pro-ticker{display:none!important}
+html.pro-bigon.pro-tk body{padding-top:0!important}
 .pro-big-head{display:flex;align-items:center;gap:16px;padding:14px 26px;background:#111c33}
 .pro-big-head h2{font-size:clamp(22px,3.2vw,52px);font-weight:700;flex:1}.pro-big-head small{font-size:clamp(14px,1.7vw,28px);color:#93c5fd}
 .pro-big-ctl{display:flex;gap:6px;opacity:.55}.pro-big-ctl:hover{opacity:1}.pro-big-ctl button{background:#1e293b;color:#fff;border-radius:8px;padding:8px 14px;font-size:20px}
@@ -4115,7 +4118,7 @@ html.pro-lvparade #parade-page>.no-print{display:none!important}html.pro-lvparad
 <div id="adm-page" style="display:none;" class="pro-page"><div class="pro-wrap">
  <div class="pro-topbar"><button class="pro-back" onclick="PRO.backToBracket()">← กลับหน้าจับสลาก</button><span class="pro-pill">🛠 จัดการระบบ (แอดมิน)</span></div>
  <div id="adm-tabs" class="pro-tabs"></div><div id="adm-body"></div></div></div>
-<div id="pro-big"><div class="pro-big-head"><h2 id="pro-big-title"></h2><small id="pro-big-year"></small><small id="pro-big-pg"></small><div id="pro-big-set" class="pro-big-set"></div><div class="pro-big-ctl"><button onclick="proBigStep(-1)">◀</button><button id="pro-big-pause" onclick="proBigPause()">⏸</button><button onclick="proBigStep(1)">▶</button><button onclick="proBigClose()">✕</button></div></div><div class="pro-big-prog"><i id="pro-big-prog"></i></div><div id="pro-big-body"></div></div>
+<div id="pro-big"><div id="pro-ticker-big" class="pro-tkbig" onclick="proTickerClick()"></div><div class="pro-big-head"><h2 id="pro-big-title"></h2><small id="pro-big-year"></small><small id="pro-big-pg"></small><div id="pro-big-set" class="pro-big-set"></div><div class="pro-big-ctl"><button onclick="proBigStep(-1)">◀</button><button id="pro-big-pause" onclick="proBigPause()">⏸</button><button onclick="proBigStep(1)">▶</button><button onclick="proBigClose()">✕</button></div></div><div class="pro-big-prog"><i id="pro-big-prog"></i></div><div id="pro-big-body"></div></div>
 
 <div id="rm-page" style="display:none;" class="pro-page"><div class="pro-wrap"><div class="pro-topbar"><button class="pro-back" onclick="PRO.backToBracket()">← กลับหน้าจับสลาก</button><span class="pro-pill">🎲 รีโมทจับสลาก</span></div><div id="rm-body" class="pro-card"></div></div></div>
 <script>
@@ -5386,9 +5389,13 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const LC = '#dc2626', LW = 2.2, ly = { 'r1-1': 67 };
     const line = pts => '<polyline fill="none" stroke="' + LC + '" stroke-width="' + LW + '" points="' + pts + '"/>';
     const cy = s => (ly[s] || G[s][1]), R = s => G[s][0] + W;
-    function pill(cx, y, w, l1, l2, sc) { const h = l2 ? 40 : 28; return '<rect x="' + (cx - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" rx="7" fill="#fff"/>'
-      + (l2 ? '<text x="' + cx + '" y="' + (y - 3) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#334155">' + l1 + '</text><text x="' + cx + '" y="' + (y + 13) + '" text-anchor="middle" font-size="' + (sc ? 14 : 12) + '" font-weight="' + (sc ? 700 : 600) + '" fill="' + (sc ? '#0f172a' : '#64748b') + '">' + l2 + '</text>'
-        : '<text x="' + cx + '" y="' + (y + 5.5) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">' + l1 + '</text>'); }
+    // ป้ายบนเส้นสาย: หลายบรรทัด (บรรทัดที่ 2 ขึ้นไปคั่นด้วย | ) — กว้างคงที่ตามช่องว่างระหว่างเส้น จึงไม่ทับเส้น
+    function pill(cx, y, w, l1, l2, sc) {
+      const ls = [l1].concat(l2 ? String(l2).split('|') : []), h = ls.length === 1 ? 28 : 14 + ls.length * 14, top = y - h / 2;
+      let o = '<rect x="' + (cx - w / 2) + '" y="' + top + '" width="' + w + '" height="' + h + '" rx="7" fill="#fff"/>';
+      ls.forEach((t, i) => { o += i === 0 ? '<text x="' + cx + '" y="' + (ls.length === 1 ? y + 5.5 : top + 17) + '" text-anchor="middle" font-size="' + (ls.length === 1 ? 16 : 15) + '" font-weight="700" fill="#334155">' + t + '</text>'
+        : '<text x="' + cx + '" y="' + (top + 17 + 14 * i) + '" text-anchor="middle" font-size="' + (sc ? 13 : 12) + '" font-weight="' + (sc ? 700 : 600) + '" fill="' + (sc ? '#0f172a' : '#64748b') + '">' + t + '</text>'; });
+      return o; }
     // opt.box(slot,x,y,w,h) → svg ของช่อง • opt.label(key) → [บรรทัด1, บรรทัด2?] • opt.after → svg เพิ่มท้าย • opt.finalLines → ตัวเลือกสีเส้นเข้ารอบชิง
     function svg(opt) {
       let o = '<svg viewBox="0 0 1100 640" xmlns="http://www.w3.org/2000/svg" font-family="Kanit,sans-serif" class="' + (opt.cls || '') + '">';
@@ -5402,15 +5409,15 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       for (let i = 1; i <= 6; i++) o += '<text x="' + (i === 1 ? 24 : 26) + '" y="' + (G['r1-' + i][1] + 7) + '" text-anchor="middle" font-size="19" font-weight="700" fill="#64748b">' + i + '</text>';
       o += '<text x="36" y="36" font-size="16" fill="#94a3b8">ทีมวาง</text><text x="37" y="604" font-size="16" fill="#94a3b8">ทีมวาง</text>';
       const L = k => opt.label(k), a = L('m1'), b = L('m2'), c = L('sf-1'), d = L('sf-2'), e = L('final');
-      const sw = (x, base) => x[1] ? Math.max(base, Math.ceil(String(x[1]).replace(/&[^;]+;/g, 'x').length * 8.2) + 24) : base;   // ขยายป้ายตามความยาวสกอร์
-      o += pill(a[1] && a[1] !== 'TBD' ? 222 : 250, 218, a[1] && a[1] !== 'TBD' ? sw(a, 140) : (a[1] ? 70 : 68), a[0], a[1], a[2]) + pill(b[1] && b[1] !== 'TBD' ? 222 : 250, 405, b[1] && b[1] !== 'TBD' ? sw(b, 140) : (b[1] ? 70 : 68), b[0], b[1], b[2]) + pill(570, 143, c[1] ? sw(c, 100) : 68, c[0], c[1], c[2]) + pill(570, 481, d[1] ? sw(d, 100) : 68, d[0], d[1], d[2]) + pill(769, 311, e[1] ? sw(e, 130) : 130, e[0], e[1], e[2]);
+      const has = x => x[1] && x[1] !== 'TBD';   // มีเวลา/สกอร์ → ป้ายกว้างพอดีช่องระหว่างเส้น (x 190–296 รอบแรก, 523–617 รอบรอง)
+      o += pill(has(a) ? 243 : 250, 218, has(a) ? 100 : 68, a[0], a[1], a[2]) + pill(has(b) ? 243 : 250, 405, has(b) ? 100 : 68, b[0], b[1], b[2]) + pill(570, 143, c[1] ? 94 : 68, c[0], c[1], c[2]) + pill(570, 481, d[1] ? 94 : 68, d[0], d[1], d[2]) + pill(769, 311, 130, e[0], e[1], e[2]);
       return o + (opt.after || '') + '</svg>';
     }
     return { svg: svg, W: W, H: H, FX: FX, FY: FY, G: G };
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 18:37'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 18:57'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5493,23 +5500,28 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   function activeAnns() { return Object.keys(PRO.anns).map(id => Object.assign({ id: id }, PRO.anns[id])).sort((a, b) => String(b.t).localeCompare(String(a.t))); }
   PRO.activeAnns = activeAnns;
   let tkSig = '';
-  function renderTicker() {
-    const el = $('pro-ticker'); if (!el) return;
-    const list = activeAnns(), sig = JSON.stringify(list.map(a => [a.id, a.p, a.x]));
-    if (sig === tkSig) return; tkSig = sig;
-    document.documentElement.classList.toggle('pro-tk', list.length > 0);
-    if (!list.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  function fillTicker(el, list) {
     el.style.display = 'flex';
     const item = a => '<span class="pro-tk-item"><b>【' + esc(a.p || 'ประกาศ') + '】</b> ' + esc(a.x) + '</span>';
     const seg = list.map(item).join('<span class="pro-tk-sep">✦</span>');
-    el.innerHTML = '<div class="pro-tk-label">📢 ประกาศ</div><div class="pro-tk-view"><div class="pro-tk-run" id="pro-tk-run"></div></div>';
-    const run = $('pro-tk-run');
+    el.innerHTML = '<div class="pro-tk-label">📢 ประกาศ</div><div class="pro-tk-view"><div class="pro-tk-run"></div></div>';
+    const run = el.querySelector('.pro-tk-run');
     run.innerHTML = '<span class="pro-tk-seg">' + seg + '</span>';
     const w = run.firstChild.offsetWidth + 60, view = el.querySelector('.pro-tk-view').offsetWidth || window.innerWidth;
     const reps = Math.max(1, Math.ceil(view / Math.max(w, 1)));
     let half = ''; for (let i = 0; i < reps; i++) half += '<span class="pro-tk-seg">' + seg + '</span>';
     run.innerHTML = half + half;
     run.style.animationDuration = Math.max(12, (w * reps) / 70) + 's';
+  }
+  function renderTicker() {
+    const el = $('pro-ticker'), big = $('pro-ticker-big'); if (!el) return;
+    const list = activeAnns(), bigOpen = !!big && $('pro-big') && $('pro-big').style.display !== 'none';
+    const sig = JSON.stringify(list.map(a => [a.id, a.p, a.x])) + (bigOpen ? '|B' : '');
+    if (sig === tkSig) return; tkSig = sig;
+    document.documentElement.classList.toggle('pro-tk', list.length > 0);
+    if (!list.length) { el.style.display = 'none'; el.innerHTML = ''; if (big) { big.style.display = 'none'; big.innerHTML = ''; } return; }
+    fillTicker(el, list);
+    if (big && bigOpen) fillTicker(big, list); else if (big) { big.style.display = 'none'; big.innerHTML = ''; }
   }
   PRO.renderTicker = renderTicker;
   window.addEventListener('resize', () => { tkSig = ''; renderTicker(); });
@@ -5851,17 +5863,18 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const d = savedDraws[sp + '|' + g + '|' + l]; if (!d || !Object.keys(d).length) return '';
     const el = typeof computeEliminatedSlots === 'function' ? computeEliminatedSlots(d) : new Set(), fin = d['sf-1'] && d['sf-2'];
     const mt = p => all.find(m => m.sport === sp && m.g === g && m.l === l && m.p === p);
-    const scTx = s => s ? PRO.scoreInner(s) + (PRO.hasPen(s) ? ' (จุดโทษ ' + s.pa + '–' + s.pb + ')' : '') : '';
+    const scTx = s => s ? PRO.scoreInner(s) + (PRO.hasPen(s) ? '|(จุดโทษ ' + s.pa + '–' + s.pb + ')' : '') : '';
     const lab = (p, cnt) => { const m = mt(p), nm = 'คู่ที่ ' + (m && m.num ? m.num : p);
       if (m && m.fin && m.sc) return [nm, esc(scTx(m.sc)), 1];            // แข่งจบแล้ว: แสดงสกอร์ที่กรรมการบันทึก
       if (m && m.fin) return [nm, '✔ จบแล้ว', 1];
-      return [nm, esc(cnt && m && PRO.timeText(m) ? PRO.timeText(m) : 'TBD')]; };
+      const tx = cnt && m && PRO.timeText(m) ? PRO.timeText(m) : '', ds = m && m.date ? masterShortDate(m.date) : '';
+      return [nm, tx ? esc(ds && tx.indexOf(ds + ' ') === 0 ? ds + '|' + tx.slice(ds.length + 1) : tx) : 'TBD']; };   // วันที่/เวลาแยกคนละบรรทัด ไม่ให้ยาวทับเส้น
     const BK = PRO.BK;
     return BK.svg({
       box: (sl, x, y, w, h) => { const t = teamData[d[sl]], gone = el.has(sl);
         return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="10" ' + (t ? 'fill="' + (gone ? '#cbd5e1' : t.color) + '"' : 'fill="#fff" stroke="#94a3b8" stroke-dasharray="5 4" stroke-width="2"') + '/>'
           + (t ? '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 8) + '" text-anchor="middle" font-size="23" font-weight="600" fill="' + (gone ? '#64748b' : PRO.onCol(t.color)) + '">' + esc(t.name) + '</text>' : ''); },
-      label: k => k === 'm1' ? lab(1, 1) : k === 'm2' ? lab(2, 1) : k === 'sf-1' ? lab(3, 0) : k === 'sf-2' ? lab(4, 0) : (() => { const fs = PRO.finalScore(sp, g, l); return fs ? ['รอบชิงชนะเลิศ', esc(scTx(fs)), 1] : (d.final ? ['รอบชิงชนะเลิศ', '✔ จบแล้ว', 1] : ['รอบชิงชนะเลิศ']); })(),
+      label: k => k === 'm1' ? lab(1, 1) : k === 'm2' ? lab(2, 1) : k === 'sf-1' ? lab(3, 1) : k === 'sf-2' ? lab(4, 1) : (() => { const fs = PRO.finalScore(sp, g, l); return fs ? ['รอบชิงชนะเลิศ', esc(scTx(fs)), 1] : (d.final ? ['รอบชิงชนะเลิศ', '✔ จบแล้ว', 1] : ['รอบชิงชนะเลิศ']); })(),
       finalLines: fin ? '<polyline fill="none" stroke="#f59e0b" stroke-width="3.5" points="807,143 846,143 846,481 807,481"/><polyline fill="none" stroke="#f59e0b" stroke-width="3.5" points="846,311 ' + BK.FX + ',311"/>' : null,
       finalBox: fin ? (x, y) => { const a = teamData[d['sf-1']], b = teamData[d['sf-2']];
         return '<rect x="' + (x - 8) + '" y="' + (BK.FY - 98) + '" width="196" height="196" rx="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/><text x="' + (x + 90) + '" y="' + (BK.FY - 68) + '" text-anchor="middle" font-size="17" font-weight="700" fill="#92400e">⭐ คู่ชิงชนะเลิศ</text>'
@@ -5937,11 +5950,11 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   }
   function bigTick() { clearTimeout(bigTimer); if (!bigOn || bigPaused || bigSet === 'live') return; bigTimer = setTimeout(() => { if (bigSet === 'ath') { bigTick(); return; } bigIdx++; bigRender(); bigTick(); }, BIG_SEC * 1000); }
   window.proBigOpen = function () {
-    bigOn = true; bigIdx = 0; bigPaused = false; $('pro-big').style.display = 'flex'; document.documentElement.classList.add('pro-bigon');
+    bigOn = true; bigIdx = 0; bigPaused = false; $('pro-big').style.display = 'flex'; document.documentElement.classList.add('pro-bigon'); if (PRO.renderTicker) PRO.renderTicker();
     $('pro-big-pause').textContent = '⏸'; bigRender(); bigTick();
     try { const e = $('pro-big'), r = (e.requestFullscreen || e.webkitRequestFullscreen || function () {}).call(e); if (r && r.catch) r.catch(() => {}); } catch (x) { /* ไม่กระทบการทำงานหลัก */ }
   };
-  window.proBigClose = function () { bigOn = false; clearTimeout(bigTimer); $('pro-big').style.display = 'none'; document.documentElement.classList.remove('pro-bigon'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) { /* ไม่กระทบการทำงานหลัก */ } };
+  window.proBigClose = function () { bigOn = false; clearTimeout(bigTimer); $('pro-big').style.display = 'none'; document.documentElement.classList.remove('pro-bigon'); if (PRO.renderTicker) PRO.renderTicker(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) { /* ไม่กระทบการทำงานหลัก */ } };
   window.proBigStep = d => { bigIdx += d; bigRender(); bigTick(); };
   window.proBigPause = () => { bigPaused = !bigPaused; $('pro-big-pause').textContent = bigPaused ? '▶' : '⏸'; bigRender(); bigTick(); };
   document.addEventListener('keydown', e => { if (!bigOn) return; if (e.key === 'Escape') proBigClose(); else if (e.key === 'ArrowRight') proBigStep(1); else if (e.key === 'ArrowLeft') proBigStep(-1); else if (e.key === ' ') { e.preventDefault(); proBigPause(); } });
