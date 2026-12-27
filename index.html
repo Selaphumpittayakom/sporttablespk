@@ -1528,7 +1528,7 @@ function diceRollAnimation(assign, opt) {
       if (card) card.style.visibility = 'hidden';
       return { id, d, x: r.left, y: r.top, w: r.width, h: r.height };
     });
-    stage.appendChild(cube); document.body.appendChild(stage);
+    stage.appendChild(cube); (document.fullscreenElement || document.webkitFullscreenElement || document.body).appendChild(stage);   // โหมดเต็มจอ (จอใหญ่) แสดงได้เฉพาะภายในองค์ประกอบที่เต็มจอ
     const t0 = performance.now(), DUR = 3000, spinX = 360 * 3 + 25, spinY = 360 * 4 + 35;
     function end() {
       stage.remove();
