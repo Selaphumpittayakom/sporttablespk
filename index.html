@@ -5410,7 +5410,17 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 18:13';
+  PRO.BUILD = '27/12 18:18'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
+  // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
+  PRO.srvCheck = async function (force) {
+    if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
+    try { const j = await (await fetch(SHEET_API_URL + '?action=version&t=' + Date.now())).json(), v = (j && j.ok === true && j.version) ? String(j.version) : '';
+      PRO.srvInfo = { at: Date.now(), ok: !!v && v >= PRO.NEED_SRV, version: v }; }
+    catch (e) { PRO.srvInfo = { at: Date.now(), ok: null, version: '' }; }
+    return PRO.srvInfo;
+  };
+  PRO.srvWarnHTML = function () { const s = PRO.srvInfo; if (!s || s.ok !== false) return '';
+    return '<div class="pro-lockbanner" style="background:#fef2f2;border-color:#dc2626;color:#991b1b;text-align:left"><b>⚠️ Apps Script ที่ใช้งานอยู่เป็นรุ่นเก่า' + (s.version ? ' (' + esc(s.version) + ')' : ' (ไม่มีเลขรุ่น)') + '</b><br>รุ่นเก่าไม่รู้จักคำสั่ง ล็อก / รีเซ็ตปี และตอบว่า "สำเร็จ" ทั้งที่ไม่ได้บันทึก — จึงเห็นว่าล็อกแล้วกลับเป็นไม่ล็อก<br>วิธีแก้: เปิด Apps Script ของชีต → วางโค้ดจากไฟล์ AppsScript_Code_v2.gs.txt ทับทั้งหมด → Save → <b>Deploy → Manage deployments → ไอคอนดินสอ → Version: New version → Deploy</b> (ต้องกด Deploy ด้วย ไม่ใช่แค่ Save)</div>'; };
   PRO.scores = {}; PRO.anns = {}; PRO.athl = {}; PRO.athf = {}; PRO.lock = { draw: false, refSports: false, refAth: false, sched: false }; PRO.ref = null;
   window.proDrawLocked = () => !!PRO.lock.draw;
   const thDate = PRO.thDate = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return d.getDate() + ' ' + TH_MONTHS_SHORT[d.getMonth()] + ' ' + String((d.getFullYear() + 543) % 100).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.'; };
@@ -6403,6 +6413,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   window.proToggleLock = async function (name, year) {
     if (currentMode !== 'admin') return;
     year = year || dataYear; if (!year) { PRO.toast('ยังไม่ได้เลือกปี', 'err'); return; }
+    { const sv = await PRO.srvCheck(); if (sv.ok === false) { PRO.toast('❌ Apps Script ยังเป็นรุ่นเก่า จึงบันทึกล็อกไม่ได้ — ดูวิธีอัปเดตในแท็บล็อก', 'err'); if (window.proAdmRender) proAdmRender(); return; } }
     let lk0 = (PRO.lockLive && PRO.lockLive.by ? PRO.lockLive.by[year] : null) || (lastSheetData && lastSheetData['__lock__||~' + year]) || {};
     try {   // ตัดสินใจ ล็อก/ปลดล็อก จากสถานะสดในชีต ไม่ใช้ข้อมูลเก่าค้างในเครื่อง (กันกด "ล็อก" แล้วกลายเป็นปลดล็อก)
       const fd = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
@@ -6422,7 +6433,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     try {   // ตรวจสอบกลับจากชีตว่าค่าล็อกถูกบันทึกจริง
       const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
       const lkv = ((data || {})['__lock__||~' + year] || {}), now = (name === 'all' ? LALL : [name]).every(n => (lkv[n] === '1') === on);
-      if (!now) B.warn = 'ชีตยังไม่ตรงกับคำสั่ง อาจกำลังซิงก์ — ลองรีเฟรชอีกครั้ง';
+      if (!now) B.warn = 'ชีตยังไม่ตรงกับคำสั่ง — เซิร์ฟเวอร์อาจไม่ได้บันทึก (Apps Script รุ่นเก่า?) ดูแท็บล็อก';
       if (lastSheetData) lastSheetData['__lock__||~' + year] = (data || {})['__lock__||~' + year] || {};
     } catch (e) { B.warn = 'ตรวจสอบกลับไม่ได้ (คำสั่งถูกส่งไปแล้ว)'; }
     B.step = 2; R();
@@ -6712,7 +6723,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   // อ่านสถานะล็อกสดจากชีตโดยตรง (ไม่พึ่งข้อมูลแคชในเครื่อง) — ใช้แสดงในแท็บล็อก
   PRO.lockLive = null; let lockFetching = false;
   window.proLockCheck = async function () {
-    if (lockFetching) return; lockFetching = true; PRO.lockLive = Object.assign({}, PRO.lockLive || {}, { busy: true }); render();
+    if (lockFetching) return; lockFetching = true; await PRO.srvCheck(true); PRO.lockLive = Object.assign({}, PRO.lockLive || {}, { busy: true }); render();
     try {
       const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json();
       if (!data || typeof data !== 'object' || data.error || data.ok === false) throw new Error('bad');
@@ -6747,7 +6758,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       + (function () { if (LV && LV.cnt) return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(LV.cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + LV.cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '') + (y === '2569' && LV.legacy ? ' (รวมข้อมูลรุ่นเก่า ' + LV.legacy + ' ประเภท ที่ไม่มีปีกำกับ)' : '')).join(' · ') || 'ยังไม่มี') + '</div>';
         const cnt = {}; Object.keys(lastSheetData || {}).forEach(k => { const m = /^([^|]*)\|[^|]*\|[^~]*~(\d{4})$/.exec(k); if (m && m[1].indexOf('__') !== 0 && Object.keys(lastSheetData[k] || {}).length) cnt[m[2]] = (cnt[m[2]] || 0) + 1; });
         return '<div class="pro-muted" style="margin:6px 0">ข้อมูลจับสลากที่มีในชีตแต่ละปี: ' + (Object.keys(cnt).sort().reverse().map(y => 'ปี ' + y + ' = ' + cnt[y] + ' ประเภท' + (y === dataYear ? ' (ปีที่เปิดอยู่)' : '')).join(' · ') || 'ยังไม่มี') + '</div>'; })()
-      + live + hist + '<div class="pro-muted" style="margin:4px 0">รุ่นโค้ดหน้านี้: ' + esc(PRO.BUILD) + '</div>'
+      + PRO.srvWarnHTML() + live + hist + '<div class="pro-muted" style="margin:4px 0">รุ่นโค้ดหน้านี้: ' + esc(PRO.BUILD) + '</div>'
       + allRow
       + row('draw', 'ข้อมูลการจับสลาก', 'ล็อกแล้วสุ่ม/ลาก/ล้าง/รีเซ็ตสายไม่ได้ (รวมการสุ่มอัตโนมัติ)')
       + row('sched', 'โปรแกรมการแข่งขัน', 'ล็อกตารางโปรแกรมรอบคัดเลือก/นัดชิง (วัน เวลา สนาม ลำดับคู่) แก้ไขไม่ได้')
@@ -6759,13 +6770,15 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   function rstHTML() {
     const ys = (sheetYears || []).slice(); [dataYear, eventYear].forEach(y => { if (y && ys.indexOf(y) === -1) ys.push(y); }); ys.sort().reverse();
     if (!rstYear || ys.indexOf(rstYear) === -1) rstYear = dataYear || eventYear || ys[0] || '';
-    return '<div class="pro-resbar"><label class="pro-lbl">เลือกปีที่จะรีเซ็ต <select onchange="proRstYear(this.value)">' + ys.map(y => '<option value="' + y + '"' + (y === rstYear ? ' selected' : '') + '>ปี ' + y + '</option>').join('') + '</select></label></div>'
+    if (!PRO.srvInfo) PRO.srvCheck().then(() => { if (tab === 'rst') render(); });
+    return PRO.srvWarnHTML() + '<div class="pro-resbar"><label class="pro-lbl">เลือกปีที่จะรีเซ็ต <select onchange="proRstYear(this.value)">' + ys.map(y => '<option value="' + y + '"' + (y === rstYear ? ' selected' : '') + '>ปี ' + y + '</option>').join('') + '</select></label></div>'
       + '<div class="pro-warn">⚠️ ลบข้อมูล<b>ทั้งหมดของปี ' + (rstYear || '—') + '</b>: ผลการจับสลาก/สายการแข่งขัน ผลกีฬา ผลกรีฑา โปรแกรมการแข่งขัน ลำดับขบวนพาเหรดและอัฒจันทร์ และสถานะล็อกของปีนั้น</div>'
       + '<div class="pro-muted">ไม่กระทบปีอื่น • ไม่ลบบัญชีกรรมการ ประกาศ และทำเนียบแชมป์ • ระบบสำรองข้อมูลอัตโนมัติก่อนลบ (กู้คืนได้ที่แท็บ "สำรอง / กู้คืน") • ถ้าปีนั้นมีการล็อกอยู่ ให้ปลดล็อกก่อน</div>'
       + '<div class="pro-center" style="margin-top:14px"><button class="pro-btn pro-btn-danger" style="background:#dc2626;color:#fff" onclick="proResetYear(\'' + rstYear + '\')">🗑️ รีเซ็ตข้อมูลปี ' + (rstYear || '—') + '</button></div>';
   }
   window.proResetYear = async function (y) {
     if (currentMode !== 'admin' || !y) return;
+    { const sv = await PRO.srvCheck(); if (sv.ok === false) { PRO.toast('❌ Apps Script ยังเป็นรุ่นเก่า จึงรีเซ็ตปีไม่ได้ — ต้องอัปเดตและ Deploy ใหม่ก่อน', 'err'); render(); return; } }
     if (!(await PRO.confirm('ลบข้อมูลทั้งหมดของปี ' + y + ' ?\nการจับสลาก ผลกีฬา กรีฑา โปรแกรม ขบวนพาเหรด จะหายทั้งหมด', 'ลบข้อมูลปี ' + y))) return;
     const t = (prompt('พิมพ์ปี ' + y + ' เพื่อยืนยันการลบ') || '').trim(); if (t !== y) { PRO.toast('ยกเลิก — ปีที่พิมพ์ไม่ตรง', 'err'); return; }
     localChangeCounter++;
