@@ -6388,8 +6388,10 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   window.proRmOpen = function () { if (currentMode !== 'admin') return; if (PRO.live && PRO.live.phase === 'parade' && rmStep !== 'parade') { rmStep = 'draw'; setTimeout(() => proRmStep('parade'), 0); } PRO.show('rm-page'); const L = combos(); if (!cur || !L.some(c => c.k === cur)) cur = (L.find(c => !drawn(c.k)) || L[0] || {}).k || ''; rmRender(); if (!PRO.live || PRO.live.k !== cur) publish({ k: cur, d: 0 }); };
   let pubChain = Promise.resolve();
   // ส่งสถานะตรงไป (ไม่ต่อคิวเดียวกับการบันทึกสาย) เพื่อให้จอใหญ่ได้รับเร็วที่สุด
+  // ลำดับการ์ดสีตามหน้าจับสลาก (ปุ่ม "สุ่มลำดับสี") — ส่งไปกับสถานะเพื่อให้จอใหญ่เรียงเหมือนกัน
+  const curOrder = () => { const ids = Array.from(document.querySelectorAll('#team-pool [data-team]')).map(e => e.dataset.team).filter(t => teamIds.indexOf(t) !== -1); return ids.length === teamIds.length ? ids : teamIds.slice(); };
   function publish(o) {
-    if (!dataYear) return; PRO.live = Object.assign({ n: Date.now(), t: Date.now() }, o);
+    if (!dataYear) return; PRO.live = Object.assign({ n: Date.now(), t: Date.now(), o: curOrder() }, o);
     const body = { action: 'save', sport: '__drawlive__', gender: '', level: '~' + dataYear, data: { s: JSON.stringify(PRO.live) } };
     pubChain = pubChain.then(() => PRO.send(body)).catch(() => {});
   }
@@ -6427,11 +6429,13 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       + (locked ? '<div class="pro-lockbanner">🔒 ข้อมูลการจับสลากถูกล็อก — ปลดล็อกที่ จัดการระบบ ก่อนจึงจะสุ่มได้</div>' : '')
       + (c ? '<div class="pro-rm-cur"><small>ประเภทที่กำลังจับสลาก</small><h2>' + esc(nameOf(c)) + '</h2><div class="pro-rm-state">' + (busy ? '🎬 กำลังแสดงผลบนจอใหญ่…' : has ? '✅ จับสลากแล้ว (ดูผลที่จอใหญ่)' : '⏳ ยังไม่ได้จับสลาก') + '</div></div>' : '<div class="pro-empty">ยังไม่มีประเภทกีฬา</div>')
       + '<button class="pro-rm-go" ' + (busy || has || locked || !c ? 'disabled' : '') + ' onclick="proRmDraw()">' + (busy ? '⏳ กำลังจับสลาก...' : has ? '✅ จับสลากแล้ว' : '🎲 สุ่มอัตโนมัติ') + '</button>'
-      + '<div class="pro-center">' + (has ? '<button class="pro-btn" ' + (locked || busy ? 'disabled' : '') + ' onclick="proRmRedo()">🔁 สุ่มใหม่ (กดผิด)</button> ' : '') + '<button class="pro-btn" onclick="proRmNav(-1)">◀ ก่อนหน้า</button> <button class="pro-btn" onclick="proRmNav(1)">ถัดไป ▶</button></div>'
+      + '<div class="pro-center">' + (has ? '<button class="pro-btn" ' + (locked || busy ? 'disabled' : '') + ' onclick="proRmRedo()">🔁 สุ่มใหม่ (กดผิด)</button> ' : '') + '<button class="pro-btn" onclick="proRmShuffleColors()">🔀 สุ่มลำดับสี</button> <button class="pro-btn" onclick="proRmNav(-1)">◀ ก่อนหน้า</button> <button class="pro-btn" onclick="proRmNav(1)">ถัดไป ▶</button></div>'
       + (all ? '<div class="pro-center"><button class="pro-btn pro-btn-go" onclick="proRmParade()">🎺 ไปจับสลากอัฒจันทร์เชียร์</button></div>' : '')
       + '<div class="pro-rm-list">' + L.map(x => '<button class="' + (x.k === cur ? 'on' : '') + (drawn(x.k) ? ' ok' : '') + '" onclick="proRmSel(\'' + esc(x.k) + '\')">' + (drawn(x.k) ? '✔ ' : '') + esc(nameOf(x)) + '</button>').join('') + '</div>'
       + '<div class="pro-muted pro-center">จอใหญ่ต้องเปิดชุด "🎲 จับสลากสด" (ปุ่มบนหัวจอใหญ่) จึงจะแสดงผลตามเครื่องนี้</div>';
   }
+  window.proRmShuffleColors = function () { if (typeof shuffleTeamOrder === 'function') shuffleTeamOrder(); };   // (ตัวครอบด้านล่างจะส่งลำดับใหม่ไปจอใหญ่)
+  { const o = window.shuffleTeamOrder; if (typeof o === 'function') window.shuffleTeamOrder = function () { const r = o.apply(this, arguments); try { if (currentMode === 'admin' && rmStep === 'draw') { const L = combos(); if (!cur || !L.some(c => c.k === cur)) cur = (L.find(c => !drawn(c.k)) || L[0] || {}).k || ''; publish({ k: cur, d: 0 }); } } catch (e) { /* ไม่กระทบ */ } return r; }; }
   window.proRmSel = k => { clearTimeout(advTimer); cur = k; publish({ k: cur, d: 0 }); rmRender(); };
   window.proRmNav = d => { const L = combos(), i = L.findIndex(c => c.k === cur); if (!L.length) return; proRmSel(L[(i + d + L.length) % L.length].k); };
   window.proRmDraw = async function (again) {
@@ -6469,21 +6473,21 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
           + (t ? '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 8) + '" text-anchor="middle" font-size="23" font-weight="700" fill="' + PRO.onCol(t.color) + '">' + esc(t.name) + '</text>' : ''); },
       label: k => [({ m1: 'คู่ที่ 1', m2: 'คู่ที่ 2', 'sf-1': 'คู่ที่ 3', 'sf-2': 'คู่ที่ 4', final: 'รอบชิงชนะเลิศ' })[k]] });
   }
-  function viewHTML(k, d) {
+  function viewHTML(k, d, ord) {
     const c = combos().find(x => x.k === k); if (!c) return '<div class="pro-empty">รอแอดมินเริ่มจับสลาก</div>';
     const used = {}; Object.keys(d || {}).forEach(s => { used[d[s]] = 1; });
     return '<div class="pro-lv"><div class="pro-lv-h">' + esc(nameOf(c)) + '</div><div class="pro-lv-row"><div class="pro-lv-pool"><h4>ทีมแข่งขัน</h4>'
-      + teamIds.map(t => '<div class="pro-lv-tc" data-team="' + t + '" style="background:' + teamData[t].color + ';color:' + PRO.onCol(teamData[t].color) + (used[t] ? ';opacity:.25;filter:grayscale(.6)' : '') + '"><span>' + esc(teamData[t].name) + '</span><i>🎲</i></div>').join('')
+      + (ord && ord.length === teamIds.length ? ord : teamIds).map(t => '<div class="pro-lv-tc" data-team="' + t + '" style="background:' + teamData[t].color + ';color:' + PRO.onCol(teamData[t].color) + (used[t] ? ';opacity:.25;filter:grayscale(.6)' : '') + '"><span>' + esc(teamData[t].name) + '</span><i>🎲</i></div>').join('')
       + '</div><div class="pro-lv-br">' + bracketSVG(d) + '</div></div></div>';
   }
   function show(S, animate) {
     const body = $('pro-big-body'), d = S.r || savedDraws[S.k] || {};
     shownK = S.k;
-    if (!animate) { body.innerHTML = '<div id="pro-big-in">' + viewHTML(S.k, d) + '</div>'; return; }
-    body.innerHTML = '<div id="pro-big-in">' + viewHTML(S.k, null) + '</div>'; animating = true;
+    if (!animate) { body.innerHTML = '<div id="pro-big-in">' + viewHTML(S.k, d, S.o) + '</div>'; return; }
+    body.innerHTML = '<div id="pro-big-in">' + viewHTML(S.k, null, S.o) + '</div>'; animating = true;
     const assign = {}; Object.keys(d).forEach(s => { assign[d[s]] = s; });
     diceRollAnimation(assign, { z: 200, card: id => body.querySelector('.pro-lv-pool [data-team="' + id + '"]'), slot: s => body.querySelector('rect[data-slot="' + s + '"]') }).then(() => {
-      body.innerHTML = '<div id="pro-big-in">' + viewHTML(S.k, d) + '</div>';
+      body.innerHTML = '<div id="pro-big-in">' + viewHTML(S.k, d, S.o) + '</div>';
       animating = false; holdUntil = Date.now() + HOLD; setTimeout(flushPending, HOLD + 50);
     });
   }
