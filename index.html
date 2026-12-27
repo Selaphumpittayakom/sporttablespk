@@ -4120,6 +4120,22 @@ html.pro-tkhide #pro-ticker{display:none!important}html.pro-tkhide.pro-tk body{p
 .pro-rep input{width:22px;height:22px;accent-color:#16a34a}
 .pro-ath-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
 .pro-ath-hint{text-align:center;margin-bottom:6px}
+
+/* ผลรวมกรีฑา: การ์ดเหรียญไม่ล้นขอบ */
+.pro-athmed{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))!important}
+.pro-athm{flex-wrap:wrap;justify-content:space-between;gap:6px 12px;min-width:0}.pro-athm .pro-chip{font-size:.8em!important}
+.pro-athmd{display:flex;gap:clamp(8px,1.2vw,22px);align-items:center;margin-left:auto}
+.pro-athmd span{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap;font-size:clamp(16px,1.9vw,32px)}.pro-athmd b{font-weight:800;min-width:.7em;text-align:center}
+.pro-athmd em{font-style:normal;display:inline-flex}.pro-athmd em img{height:1.3em!important;width:auto!important;display:inline-block!important;vertical-align:middle}
+/* จอมอบรางวัล: ให้พอดีจอทุกขนาด (ไม่ตกขอบล่าง) + กล่องพรีวิวรายการถัดไป */
+#pro-big-in:has(>.pro-athbig){height:100%}#pro-big-in:has(>.pro-athbig)>.pro-athbig{height:100%}
+.pro-pmain{overflow:hidden}.pro-phead{display:flex;gap:18px;align-items:flex-start;justify-content:space-between;flex:0 0 auto;margin-bottom:6px}
+.pro-pod{padding-top:2vh}.pro-pcol{justify-content:flex-end}
+.pro-pstep.p1{height:62%}.pro-pstep.p2{height:46%}.pro-pstep.p3{height:34%}
+.pro-pstep{padding-top:6px;min-height:0;overflow:hidden}.pro-pstep b{font-size:clamp(32px,5vw,84px)}
+.pro-pnext{flex:0 0 min(46%,640px);border:3px solid #cbd5e1;border-radius:16px;padding:8px 14px;background:#f8fafc;min-width:0}.pro-pnext.empty{border-color:transparent;background:transparent}
+.pro-pnext-h{font-size:clamp(13px,1.3vw,22px);font-weight:800;color:#0369a1;letter-spacing:.02em}.pro-pnext-n{font-size:clamp(16px,1.9vw,32px);font-weight:700;margin:2px 0 6px}
+.pro-pnext-r{display:flex;flex-direction:column;gap:4px;font-size:clamp(14px,1.5vw,26px)}.pro-pnext-r>div{display:flex;align-items:center;gap:10px}.pro-pnext-r .pro-chip{font-size:1em!important}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -5435,7 +5451,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 20:37'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 21:25'; PRO.NEED_SRV = '2026-12-27.3'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5645,6 +5661,12 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   PRO.show = function (id) {
     PAGES.forEach(p => { const e = $(p); if (e) e.style.display = (p === id ? '' : 'none'); });
     window.scrollTo(0, 0);
+  };
+  // ใส่ HTML โดยไม่รบกวนผู้ใช้: ถ้าเนื้อหาเหมือนเดิมไม่แตะ DOM เลย และถ้าต้องเปลี่ยนจะคงตำแหน่งการเลื่อนหน้าไว้
+  PRO.setHTMLKeep = function (el, html) {
+    if (el.__keepHtml === html) return;
+    const y = window.scrollY, x = window.scrollX; el.innerHTML = html; el.__keepHtml = html;
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(x, y);
   };
   PRO.backToBracket = function () { PRO.show('bracket-page'); try { fitBracketDiagram(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } PRO.refresh(); };
   const subs = [];
@@ -5927,25 +5949,27 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
       let st, tally; try { st = finalsState(); tally = finalsAthTally(); } catch (e) { return '<div class="pro-empty">ยังไม่มีข้อมูลกรีฑา</div>'; }
       const evs = st.events.filter(e => e.kind === 'ath'), any = evs.some(e => { const r = st.results[e.id] || {}; return r.g || r.s || r.b; });
       const date = st.date2 ? finalsThaiLongDate(st.date2) : 'ยังไม่กำหนดวัน';
-      const medal = '<div class="pro-athmed">' + teamIds.map(id => ({ id, t: tally[id] })).sort((a, b) => b.t.g - a.t.g || b.t.s - a.t.s || b.t.b - a.t.b).map(r => '<div class="pro-athm">' + chip(r.id) + '<span>🥇' + r.t.g + '</span><span>🥈' + r.t.s + '</span><span>🥉' + r.t.b + '</span></div>').join('') + '</div>';
+      const medal = '<div class="pro-athmed">' + teamIds.map(id => ({ id, t: tally[id] })).sort((a, b) => b.t.g - a.t.g || b.t.s - a.t.s || b.t.b - a.t.b).map(r => '<div class="pro-athm">' + chip(r.id) + '<div class="pro-athmd"><span><em>🥇</em><b>' + r.t.g + '</b></span><span><em>🥈</em><b>' + r.t.s + '</b></span><span><em>🥉</em><b>' + r.t.b + '</b></span></div></div>').join('') + '</div>';
       const rows = evs.map(e => { const r = st.results[e.id] || {}, done = r.g || r.s || r.b;
         return '<tr class="' + (done ? 'pro-st-done' : '') + '"><td>' + esc(e.name) + '</td><td>' + esc(e.gender) + '</td><td>' + esc(e.level) + '</td><td>' + (done ? [r.g, r.s, r.b].map((x, i) => ['🥇', '🥈', '🥉'][i] + (x ? chip(x) : '-')).join(' ') : '<span class="pro-athwait">รอแข่ง • ' + esc(date) + (e.time ? ' • ' + esc(e.time) : '') + '</span>') + '</td></tr>'; }).join('');
       return (any ? medal : '<div class="pro-athhead">ยังไม่มีผลกรีฑา — ประเภทที่ลงแข่งขัน ' + (st.date2 ? 'วันที่ ' : '') + esc(date) + '</div>') + '<table class="pro-prog"><thead><tr><th>ประเภท</th><th>เพศ</th><th>ระดับ</th><th>' + (any ? 'ผล / กำหนดการ' : 'วัน–เวลา') + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
     } };
   }
   // ---------- ชุดผลกรีฑา: จอมอบรางวัล (แสดงรายการที่เส้นชัยส่งมาแล้ว เลือกดูรายการเก่าได้) ----------
-  let athSel = null; window.proAthBigPick = id => { athSel = id; bigRender(); }; window.proAthBigAuto = () => { athSel = null; bigRender(); };
+  // ---------- ชุดผลกรีฑา: จอมอบรางวัล — แสดงเฉพาะรายการที่กำลังมอบ พอจุด 4 กดมอบเสร็จจะเปลี่ยนเป็นรายการถัดไปที่มีผลส่งมาทันที ----------
   function athBigSlide() {
     return { t: '🏅 มอบรางวัลกรีฑา', h: () => {
       const evs = PRO.athEvents(), S = id => (PRO.athf || {})[id] || { s: 0, p: ['', '', ''] };
       if (!evs.length) return '<div class="pro-empty">ยังไม่มีรายการกรีฑา</div>';
-      const auto = evs.find(e => S(e.id).s === 3), cur = (athSel && evs.find(e => e.id === athSel)) || auto || evs.slice().reverse().find(e => S(e.id).s >= 4) || null, nm = e => e.name + ' ' + e.gender + (e.level ? ' ' + e.level : '');
-      const q = evs.map(e => { const s = S(e.id).s; return '<div class="pro-pq' + (s >= 4 ? ' done' : '') + (cur && cur.id === e.id ? ' sel' : '') + '"' + (s >= 3 ? ' onclick="proAthBigPick(\'' + e.id + '\')" style="cursor:pointer"' : '') + '><span>' + esc(nm(e)) + '</span><b>' + (s >= 4 ? '✅ มอบแล้ว' : s === 3 ? (auto && auto.id === e.id ? '▶ กำลังมอบ' : 'รอมอบ') : ['รอรายงานตัว', 'รอออกตัว', 'รอเส้นชัย'][s]) + '</b></div>'; }).join('');
+      const waiting = evs.filter(e => S(e.id).s === 3), cur = waiting[0] || null, next = waiting[1] || null, nm = e => e.name + ' ' + e.gender + (e.level ? ' ' + e.level : '');
+      const q = evs.map(e => { const s = S(e.id).s; return '<div class="pro-pq' + (s >= 4 ? ' done' : '') + (cur && cur.id === e.id ? ' sel' : '') + '"><span>' + esc(nm(e)) + '</span><b>' + (s >= 4 ? '✅ มอบแล้ว' : s === 3 ? (cur && cur.id === e.id ? '▶ กำลังมอบ' : 'รอมอบ') : ['รอรายงานตัว', 'รอออกตัว', 'รอเส้นชัย'][s]) + '</b></div>'; }).join('');
+      const lab = ['🥇', '🥈', '🥉'];
+      const prev = next ? '<div class="pro-pnext"><div class="pro-pnext-h">รายการถัดไป</div><div class="pro-pnext-n">' + esc(nm(next)) + '</div><div class="pro-pnext-r">' + [0, 1, 2].map(i => '<div>' + lab[i] + (S(next.id).p[i] ? chip(S(next.id).p[i]) : '<span class="pro-muted">—</span>') + '</div>').join('') + '</div></div>' : '<div class="pro-pnext empty"></div>';
       let main;
       if (!cur) main = '<div class="pro-pidle">รอเส้นชัยส่งผลมา…</div>';
-      else { const st = S(cur.id), ord = [1, 0, 2], cls = ['p1', 'p2', 'p3'], lab = ['🥇 ที่ 1', '🥈 ที่ 2', '🥉 ที่ 3'];
-        main = '<div class="pro-pev">' + esc(nm(cur)) + '</div><div class="pro-psub">' + (st.s >= 4 ? '✅ มอบรางวัลแล้ว' + (auto && cur.id !== auto.id ? ' — ดูย้อนหลัง' : '') : 'ผลจากเส้นชัย • รอมอบรางวัล') + (athSel && auto && athSel !== auto.id ? ' <a href="#" onclick="proAthBigAuto();return false">กลับไปรายการปัจจุบัน</a>' : '') + '</div><div class="pro-pod">'
-          + ord.map(i => '<div class="pro-pcol">' + (st.p[i] ? chip(st.p[i], 'font-size:clamp(22px,3vw,52px)') : '') + '<div class="pro-pstep ' + cls[i] + '"><b>' + (i + 1) + '</b><i>' + lab[i] + '</i></div></div>').join('') + '</div>'; }
+      else { const st = S(cur.id), ord = [1, 0, 2], cls = ['p1', 'p2', 'p3'], lb = ['🥇 ที่ 1', '🥈 ที่ 2', '🥉 ที่ 3'];
+        main = '<div class="pro-phead"><div><div class="pro-pev">' + esc(nm(cur)) + '</div><div class="pro-psub">ผลจากเส้นชัย • รอมอบรางวัล</div></div>' + prev + '</div><div class="pro-pod">'
+          + ord.map(i => '<div class="pro-pcol">' + (st.p[i] ? chip(st.p[i], 'font-size:clamp(22px,3vw,52px)') : '') + '<div class="pro-pstep ' + cls[i] + '"><b>' + (i + 1) + '</b><i>' + lb[i] + '</i></div></div>').join('') + '</div>'; }
       return '<div class="pro-athbig"><div class="pro-pmain">' + main + '</div><div class="pro-pqueue"><h3>คิวมอบรางวัล</h3>' + q + '</div></div>';
     } };
   }
@@ -6115,9 +6139,9 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const cnt = { todo: all.filter(m => !m.fin && m.A && m.B).length, all: all.length, done: all.filter(m => m.fin).length };
     let list = all.filter(m => filter === 'all' || (filter === 'done' ? m.fin : (!m.fin && m.A && m.B)));
     const hasDraw = all.some(m => m.A || m.B);
-    body.innerHTML = warnYear + lockMsg + '<fieldset class="pro-fs"' + (lockMsg ? ' disabled' : '') + '><div class="pro-resbar"><label class="pro-lbl">กีฬา <select onchange="proResSport(this.value)">' + sports.map(sp => '<option' + (sp === resSport ? ' selected' : '') + '>' + esc(sp) + '</option>').join('') + '</select></label>'
+    PRO.setHTMLKeep(body, warnYear + lockMsg + '<fieldset class="pro-fs"' + (lockMsg ? ' disabled' : '') + '><div class="pro-resbar"><label class="pro-lbl">กีฬา <select onchange="proResSport(this.value)">' + sports.map(sp => '<option' + (sp === resSport ? ' selected' : '') + '>' + esc(sp) + '</option>').join('') + '</select></label>'
       + '<div class="pro-seg">' + [['todo', 'รอบันทึกผล (' + cnt.todo + ')'], ['all', 'ทั้งหมด (' + cnt.all + ')'], ['done', 'บันทึกแล้ว (' + cnt.done + ')']].map(f => '<button class="' + (filter === f[0] ? 'on' : '') + '" onclick="proResFilter(\'' + f[0] + '\')">' + f[1] + '</button>').join('') + '</div></div>'
-      + (list.length ? '<div class="pro-grid">' + list.map(cardHTML).join('') + '</div>' : '<div class="pro-empty">' + (!hasDraw ? 'ยังไม่มีการจับสลากของกีฬานี้' : (filter === 'todo' ? '🎉 ไม่มีคู่ที่รอบันทึกผล' : 'ไม่มีรายการ')) + '</div>') + '</fieldset>';
+      + (list.length ? '<div class="pro-grid">' + list.map(cardHTML).join('') + '</div>' : '<div class="pro-empty">' + (!hasDraw ? 'ยังไม่มีการจับสลากของกีฬานี้' : (filter === 'todo' ? '🎉 ไม่มีคู่ที่รอบันทึกผล' : 'ไม่มีรายการ')) + '</div>') + '</fieldset>');
   }
   document.addEventListener('focusout', () => { if (pendingRender) setTimeout(() => { if (!$('res-body').contains(document.activeElement)) { pendingRender = false; render(); } }, 50); });
   PRO.onRefresh(render);
@@ -6290,9 +6314,10 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     Object.keys(savedDraws).forEach(k => delete savedDraws[k]); Object.assign(savedDraws, combos);
     window.proApply(data, cur, true);
     const k = getComboKey();
-    if (k && !selectedTeam && !draggedTeam) { loadDraw(k); }
-    if (!first) PRO.toast('🔄 มีการอัปเดตผลการแข่งขัน/ประกาศจากกรรมการ');
+    const ksig = k ? JSON.stringify(combos[k] || {}) : '';   // รีเฟรชหน้าจับสลากเฉพาะเมื่อสายที่เปิดอยู่เปลี่ยนจริง — ไม่ดึงจอ ไม่เด้งแจ้งเตือน
+    if (k && ksig !== adminKeySig && !selectedTeam && !draggedTeam) { adminKeySig = ksig; loadDraw(k); }
   }
+  let adminKeySig = '';
   setInterval(adminPoll, 6000);
   PRO.adminPoll = adminPoll;
   PRO.resetAdminSig = () => { adminSig = ''; };
@@ -6360,7 +6385,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     if (!list.length) h += '<div class="pro-empty">ยังไม่มีรายการกรีฑา (แอดมินต้องเปิดหน้า "โปรแกรมนัดชิง" แท็บวันที่ 2 ก่อน)</div>';
     else if (!ev) h += '<div class="pro-empty">🎉 ไม่มีรายการที่รอจุดนี้แล้ว — เลือกรายการด้านบนเพื่อดู/แก้ไขข้อมูลที่บันทึกไว้</div>';
     else h += '<fieldset class="pro-fs"' + (locked ? ' disabled' : '') + '>' + ({ checkin: pCheckin, start: pStart, finish: pFinish, award: pAward }[stn.k])(ev, getSt(ev.id), stn) + '</fieldset>';
-    body.innerHTML = h;
+    PRO.setHTMLKeep(body, h);
   };
   function athTabs() {
     const p = myPost(); let h = '';
