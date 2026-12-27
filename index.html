@@ -4104,6 +4104,12 @@ html.pro-lvparade #parade-page>.no-print{display:none!important}html.pro-lvparad
 #pro-big .pro-mc-ic{width:60px;height:60px;margin:-2px 6px -8px 0}.pro-mc-ic{mix-blend-mode:multiply}
 
 html.pro-tkhide #pro-ticker{display:none!important}html.pro-tkhide.pro-tk body{padding-top:1rem!important}
+
+.pro-bk-row:not(.pro-bk-final){display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(4.4em,auto) minmax(0,1fr);column-gap:.5vw;align-items:center}
+.pro-bk-row:not(.pro-bk-final)>:nth-child(2){justify-self:end}.pro-bk-row:not(.pro-bk-final)>:nth-child(4){justify-self:start}
+.pro-bk-row:not(.pro-bk-final)>b{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.15;white-space:nowrap}
+.pro-bk-row b .pro-pen{width:auto;font-size:.62em;margin-top:1px;white-space:nowrap}
+.pro-bk-row:not(.pro-bk-final)>.pro-win{grid-column:2/-1;margin-left:0;justify-self:end}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -5419,7 +5425,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 19:04'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 19:11'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5838,12 +5844,13 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   // ---------- โหมดจอใหญ่ ----------
   let lastBigHTML = '', lastBigIdx = -1, bigOn = false, bigIdx = 0, bigTimer = null, bigPaused = false;
   const BIG_SEC = 18;
+  PRO.bracketCard = (...a) => bracketCard(...a);
   function bracketCard(sp, g, l, qual) {
     const d = savedDraws[sp + '|' + g + '|' + l]; if (!d || !Object.keys(d).length) return '';
     const rows = [1, 2, 3, 4, 5].map(p => {
       const m = PRO.matchInfo(sp, g, l, p), nm = x => x ? chip(x, 'font-size:1.05em;' + (m.fin && m.win && m.win !== x ? 'background:#cbd5e1;color:#64748b;filter:grayscale(100%);opacity:.8' : '')) : '<span class="pro-chip pro-chip-empty">…</span>';
       if (qual && p === 5) return '<div class="pro-bk-row pro-bk-final"><small>⭐ คู่ชิงชนะเลิศ</small>' + (m.A ? chip(m.A, 'font-size:1.15em') : '<span class="pro-chip pro-chip-empty">รอผลรอบรอง</span>') + '<b>vs</b>' + (m.B ? chip(m.B, 'font-size:1.15em') : '<span class="pro-chip pro-chip-empty">รอผลรอบรอง</span>') + '</div>';
-      const sc = m.sc ? m.sc.a + '-' + m.sc.b + (PRO.hasPen(m.sc) ? ' <small class="pro-pen">(จุดโทษ ' + m.sc.pa + '–' + m.sc.pb + ')</small>' : '') : (m.fin ? '✔' : 'vs');
+      const sc = m.sc ? m.sc.a + '-' + m.sc.b + (PRO.hasPen(m.sc) ? '<small class="pro-pen">(จุดโทษ ' + m.sc.pa + '–' + m.sc.pb + ')</small>' : '') : (m.fin ? '✔' : 'vs');
       return '<div class="pro-bk-row' + (m.fin ? ' done' : '') + '"><small>' + (p === 5 ? 'ชิง' : 'คู่' + p) + '</small>' + nm(m.A) + '<b>' + sc + '</b>' + nm(m.B) + (p === 5 && m.win && !qual ? '<span class="pro-win">🏆 ' + esc(teamData[m.win].name) + '</span>' : '') + '</div>';
     }).join('');
     return '<div class="pro-bk"><h4><span>' + esc((g === 'ชาย-หญิง' ? '' : g + ' ') + l) + '</span>' + (qual ? '' : '<span class="pro-win-h">ผู้ชนะ</span>') + '</h4>' + rows + '</div>';
