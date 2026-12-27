@@ -5410,7 +5410,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   })();
   const onCol = PRO.onCol = hex => (typeof readableOn === 'function' ? readableOn(hex) : '#fff');
   const chip = PRO.chip = (id, extra) => teamData[id] ? '<span class="pro-chip" style="background:' + teamData[id].color + ';color:' + onCol(teamData[id].color) + ';' + (extra || '') + '">' + esc(teamData[id].name) + '</span>' : '<span class="pro-chip pro-chip-empty">?</span>';
-  PRO.BUILD = '27/12 18:18'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
+  PRO.BUILD = '27/12 18:37'; PRO.NEED_SRV = '2026-12-27.1'; PRO.srvInfo = null;
   // ตรวจว่า Apps Script ที่ Deploy อยู่เป็นรุ่นใหม่พอหรือยัง (รุ่นเก่าไม่รู้จักคำสั่งใหม่ แต่ตอบ "สำเร็จ" เฉยๆ)
   PRO.srvCheck = async function (force) {
     if (!force && PRO.srvInfo && Date.now() - PRO.srvInfo.at < 60000) return PRO.srvInfo;
@@ -5477,7 +5477,9 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
     const af = {}; Object.entries((cur && cur['__athf__||']) || {}).forEach(([id, v]) => { try { const o = JSON.parse(v); if (o && typeof o === 'object') af[id] = o; } catch (e) { /* ข้ามแถวเสีย */ } });
     Object.keys(PRO.athTouch || {}).forEach(id => { if (Date.now() - PRO.athTouch[id] < 7000 && PRO.athf[id]) af[id] = PRO.athf[id]; }); PRO.athf = af;
     const lk = (cur && cur['__lock__||']) || {}, nl = { draw: lk.draw === '1', refSports: lk.refSports === '1', refAth: lk.refAth === '1', sched: lk.sched === '1' };
-    if (!fromCache) { PRO.lock = nl; if (window.proApplyDrawLock) proApplyDrawLock(); }   // ข้อมูลแคชเก่าห้ามมาทับสถานะล็อก (อาจยังไม่มีแถวล็อก)
+    if (!fromCache) PRO.gotFresh = true;
+    // แคชในเครื่องที่ยังไม่เคยยืนยันกับชีตห้ามมากำหนดสถานะล็อก แต่เมื่ออ่านสดแล้ว การสลับปีต้องคำนวณล็อกของปีนั้นใหม่ทันที
+    if (!fromCache || PRO.gotFresh) { PRO.lock = nl; if (window.proApplyDrawLock) proApplyDrawLock(); }
     try { const st = finalsState(); Object.keys(PRO.athl).forEach(id => { const q = String(PRO.athl[id]).split(','); st.results[id] = { g: q[0] || '', s: q[1] || '', b: q[2] || '' }; }); } catch (e) { /* ไม่กระทบการทำงานหลัก */ }
     const fp = $('finals-page'), asig = JSON.stringify(PRO.athl);
     if (asig !== athSig) { athSig = asig; if (fp && fp.style.display !== 'none' && typeof renderFinals === 'function') { try { renderFinals(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } } }
