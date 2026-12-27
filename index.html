@@ -3285,7 +3285,8 @@ fetchSettingsOnly();
   function validObj(o) { return o && Array.isArray(o.turn) && Array.isArray(o.secret) && o.secret.length === 6 && typeof o.picked === 'number' && typeof o.revealed === 'number'; }
   function applyObj(o, animate) {
     const old = st.revealed; st = o; persist();
-    if (built && pageOpen) { if (animate && st.revealed > old) syncView(old); else syncView(-1); }
+    const fresh = o.shufAt && o.shufAt !== lastShuf && Date.now() - o.shufAt < 9000; if (o.shufAt) lastShuf = o.shufAt;
+    if (built && pageOpen) { if (fresh && animate) { const fin = st.turn.slice(); syncView(-1); playShuffle(fin); } else if (animate && st.revealed > old) syncView(old); else syncView(-1); }
   }
   function reloadYear() {
     st = { turn: [], secret: Array(6).fill(null), picked: 0, revealed: 0 }; lastRaw = ''; clearTimeout(syncTimer); syncTimer = null; busy = false;
@@ -3462,12 +3463,20 @@ fetchSettingsOnly();
   }
 
   // ---------- การทำงาน (แอดมิน) ----------
-  function shuffleTurn() {
-    if (!isAdmin() || st.picked > 0 || busy) return; busy = true;
-    let n = 0; const iv = setInterval(() => {
-      st.turn = shuffle(TEAMS.map(t => t.id)); renderPick(); $('pd-status').textContent = 'กำลังสุ่มลำดับ...';
-      if (++n >= 14) { clearInterval(iv); busy = false; st.secret = Array(6).fill(null); st.picked = 0; st.revealed = 0; save(); syncView(-1); }
+  // สุ่มลำดับการจับ: เล่นแอนิเมชันสลับการ์ดรวม 5 วินาที (เหมือนสุ่มลำดับสีในหน้าจับสลากสาย) — ผู้ชม/จอใหญ่เล่นตามจากสัญญาณ shufAt
+  const SHUF_MS = 5000; let lastShuf = 0;
+  function playShuffle(fin, done) {
+    busy = true; const t0 = performance.now(), ids = TEAMS.map(t => t.id); $('pd-status').textContent = 'กำลังสุ่มลำดับ...';
+    const iv = setInterval(() => {
+      if (performance.now() - t0 >= SHUF_MS) { clearInterval(iv); st.turn = fin.slice(); busy = false; syncView(-1); if (done) done(); return; }
+      st.turn = shuffle(ids); renderPick(); $('pd-status').textContent = 'กำลังสุ่มลำดับ...';
     }, 90);
+  }
+  function shuffleTurn() {
+    if (!isAdmin() || st.picked > 0 || busy) return;
+    const fin = shuffle(TEAMS.map(t => t.id)); lastShuf = Date.now();
+    st.turn = fin.slice(); st.secret = Array(6).fill(null); st.picked = 0; st.revealed = 0; st.shufAt = lastShuf; persist(); clearTimeout(syncTimer); push();   // ส่งลำดับสุดท้าย (ทันที ก่อนที่แอนิเมชันจะสลับลำดับชั่วคราว)ไปก่อน ให้จอใหญ่เริ่มเล่นพร้อมกัน
+    playShuffle(fin);
   }
   function pick(i) {
     if (!isAdmin() || busy || i !== st.picked || st.picked >= 6) return;
@@ -4067,6 +4076,10 @@ html.pro-lvparade #parade-page>.no-print{display:none!important}html.pro-lvparad
 .pro-lkbar{height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden}.pro-lkbar i{display:block;height:100%;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .5s}.pro-lkprog.err .pro-lkbar i{background:#ef4444}
 .pro-lksteps{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px;color:#94a3b8;font-weight:600}.pro-lksteps .cur{color:#0369a1}.pro-lksteps .done{color:#16a34a}
 .pro-lkmsg{margin-top:6px;font-size:14px;font-weight:700;color:#334155}
+
+#pro-big.pro-lvp .pro-big-head,#pro-big.pro-lvp .pro-big-prog,#pro-big.pro-lvp #pro-big-body{display:none!important}
+#pro-big.pro-lvp>#parade-page{flex:1;overflow:auto;background:#f1f5f9;padding:6px 8px;min-height:0}
+#pro-lvp-x{position:fixed;top:8px;right:10px;z-index:300;background:rgba(15,23,42,.55);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px;opacity:.35;cursor:pointer}#pro-lvp-x:hover{opacity:1}
 </style>
 <div id="pro-ticker" onclick="proTickerClick()" title="แตะเพื่อดูประกาศทั้งหมด"></div>
 <div id="pro-toast" class="pro-toast"></div>
@@ -6518,7 +6531,20 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
 
   // ---------- จอใหญ่ (ผู้ชม) ----------
   let seen = null, lastSh = 0, animating = false, holdUntil = 0, pending = null, poll = null, shownK = null, firstSeen = true;
-  const bigLive = () => { const b = $('pro-big'); return b && b.style.display !== 'none' && PRO.bigSet() === 'live'; };
+  let embedded = false;
+  const bigLive = () => { const b = $('pro-big'); return b && b.style.display !== 'none' && PRO.bigSet() === 'live' && !embedded; };
+  // ฝังหน้าขบวนพาเหรด/อัฒจันทร์ไว้ใน #pro-big ที่เป็นองค์ประกอบเต็มจออยู่แล้ว → ไม่ต้องกด F11 / ไม่หลุดจากโหมดเต็มจอ
+  function embedParade() {
+    const pp = $('parade-page'), big = $('pro-big'); if (!pp || !big || embedded) return;
+    pp._home = pp.parentNode; pp._next = pp.nextSibling; big.appendChild(pp); big.classList.add('pro-lvp'); embedded = true; pp.style.display = '';
+    let x = $('pro-lvp-x'); if (!x) { x = document.createElement('button'); x.id = 'pro-lvp-x'; x.textContent = '✕'; x.onclick = () => proBigClose(); big.appendChild(x); } x.style.display = '';
+    [80, 400, 1200].forEach(ms => setTimeout(() => window.dispatchEvent(new Event('resize')), ms));
+  }
+  function unembedParade() {
+    const pp = $('parade-page'), big = $('pro-big'); if (!embedded || !pp) return; embedded = false;
+    if (pp._home) pp._home.insertBefore(pp, pp._next || null); big.classList.remove('pro-lvp'); const x = $('pro-lvp-x'); if (x) x.style.display = 'none';
+  }
+  { const oc = window.proBigClose; window.proBigClose = function () { if (embedded) { try { pdBack(); } catch (e) { /* ไม่กระทบ */ } unembedParade(); document.documentElement.classList.remove('pro-lvparade'); } return oc.apply(this, arguments); }; }
   function bracketSVG(d) {
     d = d || {};
     return PRO.BK.svg({ cls: 'pro-lv-svg',
@@ -6548,7 +6574,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
   function flushPending() { if (animating || Date.now() < holdUntil || !pending) return; const S = pending; pending = null; handle(S); }
   function handle(S) {
     if (!bigLive()) return;
-    if (S.phase === 'parade') { if (S.n !== (seen && seen.n)) { seen = S; try { proBigClose(); pdOpen(); startParadeWatch(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } } return; }
+    if (S.phase === 'parade') { if (S.n !== (seen && seen.n)) { seen = S; try { pdOpen(); embedParade(); startParadeWatch(); } catch (e) { /* ไม่กระทบการทำงานหลัก */ } } return; }
     if (seen && S.n === seen.n) return;
     if (animating || Date.now() < holdUntil) { pending = S; return; }
     if (S.sh && S.sh !== lastSh) {   // สั่งสุ่มลำดับสี: เล่นแอนิเมชันสลับการ์ดบนจอใหญ่ (ถ้าเป็นคำสั่งใหม่เท่านั้น)
@@ -6571,7 +6597,7 @@ var QRCode=__r('index');window.proQRMatrix=function(text){var q=new QRCode(-1,2)
         if (pv) pdApplyFromSheet(pv);
         if (!pwFast || !pv && pwN % 6 === 0) { const data = await (await fetch(SHEET_API_URL + '?t=' + Date.now())).json(), c2 = groupByYear(data)[dataYear] || {};
           if (c2['__parade__||']) pdApplyFromSheet(c2['__parade__||']); if (!pwFast) S = parseLive(c2[LIVE_KEY]); }
-        if (S && S.phase !== 'parade' && S.n !== (seen && seen.n)) { clearInterval(pwTimer); pwTimer = null; document.documentElement.classList.remove('pro-lvparade'); seen = null; PRO.live = S; try { pdBack(); } catch (e) { /* ไม่กระทบ */ } PRO.setBigSet('live'); proBigOpen(); }
+        if (S && S.phase !== 'parade' && S.n !== (seen && seen.n)) { clearInterval(pwTimer); pwTimer = null; document.documentElement.classList.remove('pro-lvparade'); seen = null; PRO.live = S; try { unembedParade(); pdBack(); } catch (e) { /* ไม่กระทบ */ } PRO.setBigSet('live'); proBigSet('live'); }
       } catch (e) { /* ลองใหม่รอบถัดไป */ }
     }, 700);
   }
