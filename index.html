@@ -3286,7 +3286,8 @@ fetchSettingsOnly();
   function applyObj(o, animate) {
     const old = st.revealed; st = o; persist();
     const fresh = o.shufAt && o.shufAt !== lastShuf && Date.now() - o.shufAt < 9000; if (o.shufAt) lastShuf = o.shufAt;
-    if (built && pageOpen) { if (fresh && animate) { const fin = st.turn.slice(); syncView(-1); playShuffle(fin); } else if (animate && st.revealed > old) syncView(old); else syncView(-1); }
+    const freshRev = o.revAt && o.revAt !== lastRev && Date.now() - o.revAt < 12000; if (o.revAt) lastRev = o.revAt;
+    if (built && pageOpen) { if (freshRev && animate && st.picked >= 6 && st.revealed < 6 && !isAdmin()) { syncView(-1); reveal(true); } else if (fresh && animate) { const fin = st.turn.slice(); syncView(-1); playShuffle(fin); } else if (animate && st.revealed > old) syncView(old); else syncView(-1); }
   }
   function reloadYear() {
     st = { turn: [], secret: Array(6).fill(null), picked: 0, revealed: 0 }; lastRaw = ''; clearTimeout(syncTimer); syncTimer = null; busy = false;
@@ -3488,8 +3489,12 @@ fetchSettingsOnly();
     const ne = document.querySelector('#pd-pick .pd-pk[data-i="' + st.picked + '"]'); if (ne) { ne.classList.remove('locked'); ne.classList.add('cur'); }
     if (st.picked >= 6) { $('pd-reveal').hidden = false; setTimeout(() => { if (st.picked >= 6) $('pd-pick').style.display = 'none'; }, 700); }
   }
-  function reveal() {
-    if (!isAdmin() || busy || st.picked < 6 || st.revealed >= 6) return; busy = true; $('pd-reveal').disabled = true;
+  let lastRev = 0;
+  // asViewer = จอใหญ่เล่นอนิเมชันเฉลยตามแอดมิน (เล่นในเครื่องเอง ไม่เขียนข้อมูลกลับ)
+  function reveal(asViewer) {
+    const adm = isAdmin() && asViewer !== true;
+    if (!(adm || asViewer === true) || busy || st.picked < 6 || st.revealed >= 6) return; busy = true; $('pd-reveal').disabled = true;
+    if (adm) { lastRev = Date.now(); st.revAt = lastRev; persist(); clearTimeout(syncTimer); push(); }   // แจ้งจอใหญ่ให้เริ่มเล่นพร้อมกัน
     const bd = document.createElement('div'); bd.style.cssText = 'position:absolute;left:0;top:0;width:1600px;height:590px;background:rgba(15,23,42,.6);opacity:0;transition:opacity .6s;z-index:20;pointer-events:none'; stage.appendChild(bd);
     const cap = document.createElement('div'); cap.style.cssText = 'position:absolute;left:0;top:34px;width:1600px;text-align:center;color:#fff;font-weight:700;font-size:44px;text-shadow:0 3px 10px rgba(0,0,0,.6);z-index:40;opacity:0;transition:opacity .5s;pointer-events:none'; stage.appendChild(cap);
     const go = step => {
@@ -3500,7 +3505,7 @@ fetchSettingsOnly();
       cap.textContent = 'อัฒจันทร์ที่ ' + (k + 1); cap.style.opacity = 1; bd.style.opacity = 1;
       el.style.zIndex = 30; el.style.transition = 'transform 1.2s cubic-bezier(.45,0,.2,1)'; el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + S + ')';
       setTimeout(() => {            // 1.8 วินาที: เฉลยสี
-        if (tk) tk.style.opacity = 0; st.revealed = step + 1; save(); renderStage(-1);
+        if (tk) tk.style.opacity = 0; st.revealed = step + 1; if (adm) save(); else persist(); renderStage(-1);
         cap.textContent = 'อัฒจันทร์ที่ ' + (k + 1) + ' : คณะสี' + team.n;
         const fl = document.createElement('div'); fl.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:.95;animation:pdflash .8s ease-out forwards;pointer-events:none'; el.appendChild(fl); setTimeout(() => fl.remove(), 900);
       }, 1800);
